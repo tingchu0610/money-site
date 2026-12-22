@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v100">
+<meta name="build" content="ledger-v101">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -72,6 +72,11 @@ main{max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px)
 .spbottom{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--bg);padding:10px 0 calc(12px + env(safe-area-inset-bottom));margin-bottom:calc(-16px - env(safe-area-inset-bottom));z-index:2}
 .spbottom .btn{width:100%;white-space:normal;min-height:48px;height:auto;overflow-wrap:anywhere}
 #spDuplicate{color:var(--acc)}
+#spSum .spset .btn{min-height:44px;height:auto;max-width:46vw;overflow-wrap:anywhere}
+#spSum .spset .btn:nth-child(2){grid-column:2/-1}
+#spList [data-expense-id]:focus{outline:2px solid var(--acc);outline-offset:-2px}
+#stSheet{scroll-padding-block:72px calc(96px + env(safe-area-inset-bottom))}
+#stList input{scroll-margin-block:16px}
 #spForm input{scroll-margin:68px 0 105px}
 #spList .spReceipt button{font-weight:650}
 #spList .spReceipt{border-bottom:1px solid var(--line)}
@@ -93,7 +98,10 @@ main{max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px)
 #toast{bottom:auto;top:calc(env(safe-area-inset-top) + 8px);width:max-content;max-width:calc(100vw - 32px);border-radius:18px;font-size:14px;box-shadow:0 4px 16px #0002}
 #toast:not(.action){pointer-events:none}
 #toast.action{top:auto;bottom:calc(76px + env(safe-area-inset-bottom));pointer-events:none}
-#toast.action button{pointer-events:auto;min-height:38px}
+#toast.action button{pointer-events:auto;min-height:44px}
+#toast.action:has(button+button):not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;column-gap:10px;pointer-events:auto}
+#toast.action>span{flex-basis:100%;overflow-wrap:anywhere}
+#toast.action:has(button+button) button{margin:0;white-space:normal;min-width:102px}
 body:has(.scrim:not([hidden])) #toast.action{top:calc(8px + env(safe-area-inset-top));bottom:auto}
 #gTs{margin:8px 0}
 #spForm .drow,#spPersonal select{min-width:0}
@@ -685,6 +693,11 @@ select.fld{-webkit-appearance:none;appearance:none;padding-right:38px;background
     <div class="amt" id="amtBox"><span id="fCur">$</span><input id="fAmt" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="金額"><button type="button" id="calcToggle" aria-label="計算機" aria-expanded="false" aria-controls="calcOps"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h.1M12 12h.1M16 12h.1M8 17h.1M12 17h.1M16 17h.1"/></svg></button>
       <span class="ops" id="calcOps" role="group" aria-label="計算" hidden><button type="button" data-op="+" aria-label="加">+</button><button type="button" data-op="−" aria-label="減">−</button><button type="button" data-op="×" aria-label="乘">×</button><button type="button" data-op="÷" aria-label="除">÷</button></span></div>
     <p class="calcr" id="calcR" hidden></p>
+    <div id="seriesEdit" hidden>
+      <label class="lbl" for="seriesScope" id="seriesTitle">固定收支</label>
+      <select class="fld" id="seriesScope"><option value="single">只改這一筆</option><option value="future">這一筆和之後每一期</option></select>
+      <small class="hint" id="seriesHint"></small>
+    </div>
     <div id="gRate" class="fxr" hidden><span id="fRateL">匯率</span><input class="fld num" id="fRate" inputmode="decimal" aria-label="匯率"><span id="fTwd" class="num"></span></div>
     <div id="gAcc"><span class="lbl lblr"><span id="accLbl">付款帳戶</span><button type="button" class="lnk" id="accMore" hidden></button></span><select id="fAcc" hidden></select><div class="accs" id="fAccs"></div></div>
     <div id="gCat"><span class="lbl lblr">分類<span class="lks"><button type="button" class="lnk" id="catMoreB" hidden></button><button type="button" class="lnk" id="mCat">編輯分類</button></span></span><div class="cats" id="fCats"></div></div>
@@ -1004,15 +1017,15 @@ select.fld{-webkit-appearance:none;appearance:none;padding-right:38px;background
     <form id="spForm" class="spf" novalidate hidden>
       <input class="fld" id="spItem" placeholder="項目，例如晚餐、飯店（選填）" maxlength="30" aria-label="項目">
       <div class="drow"><input class="fld num" id="spAmt" inputmode="decimal" placeholder="金額" aria-label="金額"><select class="fld" id="spCur" aria-label="幣別" style="flex:none;width:7.5em"></select></div>
-      <span class="lbl" style="margin:4px 0 0">誰付的</span>
+      <span class="lbl" style="margin:4px 0 0">付款人</span>
       <div class="chips spm" id="spPayerC"></div><select id="spPayer" hidden></select>
       <div id="spPersonal">
         <label class="lbl" for="spAccount">從哪裡付</label>
         <select id="spAccount" class="fld"></select>
         <label id="spForeign" class="lbl" hidden><span></span><input id="spForeignAmt" class="fld num" inputmode="decimal" placeholder="請輸入實際扣款金額"></label>
-        <p class="hint" id="spDuplicate" hidden></p>
       </div>
-      <div class="lblr" style="margin:4px 0 0"><span class="lbl" style="margin:0">分給誰</span><button type="button" class="lnk" id="spMode">改成自訂金額</button></div>
+      <p class="hint" role="status" id="spDuplicate" hidden></p>
+      <div class="lblr" style="margin:4px 0 0"><span class="lbl" style="margin:0">一起分攤的人</span><button type="button" class="lnk" id="spMode">自訂分攤</button></div>
       <div class="chips spm" id="spAmong"></div>
       <div id="spCustom" hidden></div>
       <div class="drow"><label class="spl" for="spDate">日期</label><input class="fld" type="date" id="spDate"></div>
@@ -1822,6 +1835,7 @@ function pie(byCat,label){
 // 一列紀錄：第一行是品項，第二行是分類和帳戶，跨日列表可加日期。
 function row(t,pend,withDate){
   if(t.kind==='adj')return `<div class="swr"><button class="tx" data-adj="1"><span class="ic" style="background:var(--mute)">${svgI('chart')}</span><span><div class="t">${esc(t.note)}</div><div class="s">${withDate?mdStr(new Date(t.date+'T00:00:00'))+' · ':''}${esc(t.acc)} · 帳戶調整，不算收支</div></span><div class="a num">${t.amt<0?'-':'+'}${esc(fxAmt(Math.abs(t.amt),t.cur||'TWD'))}</div></button></div>`;
+  if(t.feeOnly)return row({...t,kind:'out',feeOnly:false,amt:t.fee,fee:0,cat:'手續費',note:'轉帳手續費'+(t.note?' · '+t.note:''),to:''},pend,withDate);
   const isX=t.kind==='xfer',isIn=t.kind==='in';
   const tags=tagsOf(t),item=String(t.note||'').replace(TAGRE,'').replace(/\s+/g,' ').trim();
   const title=item||(isX?'轉帳':(t.cat||'其他'));
@@ -1838,7 +1852,7 @@ function row(t,pend,withDate){
   if(isX){const tc=curOf(t.to),inAmt=Number(t.toAmt)>0&&tc!==cu?`<small>→ ${esc(fxAmt(t.toAmt,tc))}</small>`:'';
     amt=`<div class="a xf num">${esc(fxAmt(t.amt,cu))}${inAmt}${Number(t.fee)?`<small>手續費 ${esc(fxAmt(t.fee,cu))}</small>`:''}</div>`}
   else if(isIn)amt=`<div class="a in num">+${esc(fxAmt(t.amt,cu))}${tw}</div>`;
-  else amt=`<div class="a num">${Number(t.amt)<0?'+'+esc(fxAmt(-t.amt,cu))+'<small>退款</small>':'-'+esc(fxAmt(t.amt,cu))}${Number(t.amt)<0?'':tw}</div>`;
+  else amt=`<div class="a num">${Number(t.amt)<0?'+'+esc(fxAmt(-t.amt,cu))+'<small>'+(settlementOf(t.id)?'分帳收款':'退款')+'</small>':'-'+esc(fxAmt(t.amt,cu))}${Number(t.amt)<0?'':tw}</div>`;
   return `<div class="swr"><div class="swbg" aria-hidden="true">刪除</div><button class="tx${pend&&pend.has(t.id)?' pend':''}${t.review?' rev':''}" data-id="${esc(t.id)}"><span class="ic" style="background:${c}">${ic}</span><span><div class="t">${t.date>todayStr()?'<span class="plan-tag">預計 · </span>':''}${esc(title)}</div><div class="s">${sub||'&nbsp;'}${spl}</div></span>${amt}</button></div>`;
 }
 function drawCal(rows){
@@ -1875,6 +1889,8 @@ function filterCategories(){
   field.value=fcat?fcat.kind+':'+fcat.cat:'';
 }
 const feeFilter=()=>fcat?.kind==='out'&&fcat.cat==='手續費';
+const feeRow=t=>t.kind==='xfer'&&Number(t.fee)>0;
+const expenseList=()=>feeFilter()||filt==='out'&&!fcat;
 function matchCategory(t){
   if(feeFilter()&&t.kind==='xfer')return Number(t.fee)>0;
   return t.kind===fcat.kind&&(t.cat||'其他')===fcat.cat;
@@ -2000,16 +2016,16 @@ function spSyncStatus(){
   for(const b of $('splitScrim').querySelectorAll('[data-settle2],[data-spacc],[data-spactual]'))b.disabled=loading;
 }
 $('spSync').querySelector('button').onclick=()=>sync();
+  // 以台幣「元」為單位分配，零頭給付錢的人先吸收（100 元三人分＝34、33、33），每筆加起來一定等於原金額
+  const allocateTrip=(V,ws,first)=>{const W=ws.reduce((a,[,w])=>a+w,0)||1,r=ws.map(([p,w])=>{const x=V*w/W;return {p,n:Math.floor(x),f:x-Math.floor(x)}});let left=V-r.reduce((a,o)=>a+o.n,0);
+    r.sort((a,b)=>(b.f-a.f)||((b.p===first)-(a.p===first)));for(const o of r){if(left<=0)break;o.n++;left--}return r};
 function splitCalc(tag){const items=splits.filter(x=>x.tag===tag),ppl=spPeople(tag),b={};
   const get=p=>b[p]||(b[p]={paid:0,share:0,sent:0,recv:0});ppl.forEach(get);let total=0;
-  // 以台幣「元」為單位分配，零頭給付錢的人先吸收（100 元三人分＝34、33、33），每筆加起來一定等於原金額
-  const alloc=(V,ws,first)=>{const W=ws.reduce((a,[,w])=>a+w,0)||1,r=ws.map(([p,w])=>{const x=V*w/W;return {p,n:Math.floor(x),f:x-Math.floor(x)}});let left=V-r.reduce((a,o)=>a+o.n,0);
-    r.sort((a,b)=>(b.f-a.f)||((b.p===first)-(a.p===first)));for(const o of r){if(left<=0)break;o.n++;left--}return r};
   const today=todayStr();let missing=0,planned=0;for(const x of items){if(x.date>today){planned++;continue}if(!rateOf(x)){missing++;continue}const v=Math.round(spTwd(x));
     if(x.kind==='settle'){get(x.payer).sent+=v;get(x.among[0]).recv+=v;continue}
     total+=v;get(x.payer).paid+=v;
     const ws=x.shares&&Object.keys(x.shares).length?Object.entries(x.shares).map(([p,a])=>[p,Number(a)||0]):(x.among&&x.among.length?x.among:ppl).map(p=>[p,1]);
-    for(const o of alloc(v,ws,x.payer))get(o.p).share+=o.n}
+    for(const o of allocateTrip(v,ws,x.payer))get(o.p).share+=o.n}
   const net=Object.fromEntries(Object.entries(b).map(([p,o])=>[p,o.paid-o.share+o.sent-o.recv]));
   const cr=Object.entries(net).filter(e=>e[1]>0.5).sort((a,c)=>c[1]-a[1]).map(e=>[...e]),db=Object.entries(net).filter(e=>e[1]<-0.5).sort((a,c)=>a[1]-c[1]).map(e=>[...e]),pay=[];
   let i=0,j=0;while(i<db.length&&j<cr.length){const v=Math.min(-db[i][1],cr[j][1]);pay.push({from:db[i][0],to:cr[j][0],amt:Math.round(v)});db[i][1]+=v;cr[j][1]-=v;if(db[i][1]>-0.5)i++;if(cr[j][1]<0.5)j++}
@@ -2057,7 +2073,7 @@ function drawSplit(){if(!spTag)return;const ppl=spPeople(spTag),c=splitCalc(spTa
   const payer=$('spPayer').value;
   $('spPayerC').innerHTML=ppl.map(p=>`<button type="button" class="chip" data-py="${esc(p)}" aria-pressed="${p===payer}">${esc(p)}</button>`).join('');
   $('spAmong').innerHTML=ppl.map(p=>`<button type="button" class="chip" data-am="${esc(p)}" aria-pressed="${spAmong.includes(p)}">${esc(p)}</button>`).join('');
-  $('spMode').textContent=spCustom?'改成平分':'改成自訂金額';$('spCustom').hidden=!spCustom;
+  $('spMode').textContent=spCustom?'改成平分':'自訂分攤';$('spCustom').hidden=!spCustom;
   if(spCustom){const old={};$('spCustom').querySelectorAll('input').forEach(i=>old[i.dataset.cu]=i.value);$('spCustom').innerHTML='<div class="spcu">'+spAmong.map(p=>`<span>${esc(p)}</span><input class="fld num" inputmode="decimal" data-cu="${esc(p)}" value="${esc(old[p]||'')}" placeholder="0">`).join('')+'</div>'}
   spRefreshForm(ppl);
   if(customFocus)Array.from($('spCustom').querySelectorAll('input')).find(i=>i.dataset.cu===customFocus)?.focus({preventScroll:true});
@@ -2069,7 +2085,7 @@ function drawSplit(){if(!spTag)return;const ppl=spPeople(spTag),c=splitCalc(spTa
 const row=x=>{
     const k=JSON.stringify([x.from,x.to,x.amt]),ask=spAsk===k&&!spAttach,inMe=x.to===ME,other=!inMe&&x.from!==ME;
     const who=inMe?x.from:other?x.from:x.to;
-    return `<div class="spset"><span class="spft">${av(who,'sm')}<span>${esc(who)}${other?' → '+esc(x.to):''}</span></span><b class="num">${money(x.amt)}</b><button type="button" class="btn" data-settle2="${esc(k)}">${ask?'取消':inMe?'確認收款':other?'已還':'確認付款'}</button></div>${ask?spChoices(x.from,x.to,x.amt):''}`
+    return `<div class="spset"><span class="spft">${av(who,'sm')}<span>${esc(who)}${other?' → '+esc(x.to):''}</span></span>${ask||other?'<b class="num">'+money(x.amt)+'</b>':''}<button type="button" class="btn" data-settle2="${esc(k)}">${ask?'取消':other?'已還':(inMe?'記收款 ':'記付款 ')+money(x.amt)}</button></div>${ask?spChoices(x.from,x.to,x.amt):''}`
   };
   const info=ppl.map(p=>{const o=c.b[p],n=c.net[p];return `<div class="spp">${av(p,'sm')}<span>${esc(p)}<small>付了 ${money(o.paid)} · 分攤 ${money(o.share)}${o.sent||o.recv?` · 已還 ${money(o.sent)} · 已收 ${money(o.recv)}`:''}</small></span><span class="${n>0?'pos':'neg'}">${n>0?'應收 '+money(n):n<0?'應付 '+money(-n):'已結清'}</span></div>`}).join('');
   const details=$('spSum').querySelector('details[data-shares]')?.open;
@@ -2085,9 +2101,11 @@ const row=x=>{
     <details data-shares ${details?'open':''}><summary>查看每人分攤</summary>${info}</details></div>`);
   $('spList').innerHTML=c.items.length?'<h3>共同明細</h3>'+[...c.items].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.ts||0)-(a.ts||0)).map(x=>{
     const bank=linkedSettlement(x),ask=spDel===x.id&&bank;
+    const paid=x.kind!=='settle'&&x.payer===ME&&tx.find(t=>'x'+t.id===x.id);
+    const source=x.payer!==ME?'':queuedSplit(x.id)?' · 待同步':paid?' · 已記入「'+esc(paid.acc)+'」':' · 僅分帳';
     const confirm=ask?`<div class="spask"><p>刪除還款時，也要撤銷「${esc(bank.acc)}」的 ${esc(fxAmt(Math.abs(bank.amt),bank.cur||'TWD'))} 嗎？</p><button type="button" class="btn" data-spdel="${esc(x.id)}">同步撤銷銀行紀錄</button> <button type="button" class="lnk" data-keep-settle="${esc(x.id)}">只移除分帳</button></div>`:'';
     const fx=!rateOf(x)?`<div class="spask"><label>1 ${esc(x.cur)} 換多少台幣？<input class="fld num" inputmode="decimal" value="${esc(rates[x.cur]||'')}" placeholder="請輸入匯率"></label><button type="button" class="btn" data-spfx="${esc(x.id)}">確認匯率</button></div>`:'';
-    return `<div class="spit"><span>${x.kind==='settle'?`${esc(x.payer)} 還 ${esc(x.among[0])}`:esc(x.item||'共同花費')}<small>${mdStr(new Date(x.date+'T00:00:00'))} · ${x.date>todayStr()?'預計 · ':''}${x.kind==='settle'?(queuedSplit(x.id)?'待同步':bank?'已記入 '+esc(bank.acc):'還款'):esc(x.payer)+' 付 · '+(x.shares?'自訂分配':'分給 '+((x.among&&x.among.length)||ppl.length)+' 人')}</small></span><span style="text-align:right"><b class="num">${esc(fxAmt(x.amt,x.cur||'TWD'))}</b>${x.cur&&x.cur!=='TWD'?(fx?'<small>待補匯率</small>':`<small>≈ ${money(spTwd(x))}</small>`):''}</span><button type="button" ${ask?'data-spcancel':`data-spdel="${esc(x.id)}"`} class="${spDel===x.id?'arm':''}">${ask?'取消':spDel===x.id?'確定刪除':'刪除'}</button></div>${confirm}${fx}${spReceipt(x,bank,st)}`}).join(''):'';
+    return `<div class="spit" data-expense-id="${esc(x.id)}"><span>${x.kind==='settle'?`${esc(x.payer)} 還 ${esc(x.among[0])}`:esc(x.item||'共同花費')}<small>${mdStr(new Date(x.date+'T00:00:00'))} · ${x.date>todayStr()?'預計 · ':''}${x.kind==='settle'?(queuedSplit(x.id)?'待同步':bank?'已記入 '+esc(bank.acc):'還款'):esc(x.payer)+' 付 · '+(x.shares?'自訂分配':'分給 '+((x.among&&x.among.length)||ppl.length)+' 人')+source}</small></span><span style="text-align:right"><b class="num">${esc(fxAmt(x.amt,x.cur||'TWD'))}</b>${x.cur&&x.cur!=='TWD'?(fx?'<small>待補匯率</small>':`<small>≈ ${money(spTwd(x))}</small>`):''}</span><button type="button" ${ask?'data-spcancel':`data-spdel="${esc(x.id)}"`} class="${spDel===x.id?'arm':''}">${ask?'取消':spDel===x.id?'確定刪除':'刪除'}</button></div>${confirm}${fx}${spReceipt(x,bank,st)}`}).join(''):'';
   spSyncStatus();
   // 讀取共同帳時保留未完成的外幣輸入，不能把它套到另一筆還款。
   if(actualKey||expanded)for(const box of $('splitScrim').querySelectorAll('[data-settlement]')){
@@ -2161,12 +2179,39 @@ function spRefreshForm(ppl){
   if(!adding)return;
   const acc=$('spAccount'),prior=acc.value;
   const opts=accounts.filter(a=>!isLoan(a)&&a.group!=='投資・貸款').map(a=>a.name);
-  const options=`<option value="">選擇付款帳戶</option>`+opts.map(n=>`<option value="a:${esc(n)}">${esc(n)}${curOf(n)!=='TWD'?' · '+esc(curOf(n)):''}</option>`).join('')+'<option value="only">只記分帳，不新增個人支出</option>';
+  const options=`<option value="">選擇付款帳戶</option>`+opts.map(n=>`<option value="a:${esc(n)}">${esc(n)}${curOf(n)!=='TWD'?' · '+esc(curOf(n)):''}</option>`).join('')+'<option value="only">這筆我已經記過了（只分帳）</option>';
   if(acc.dataset.options!==options||!acc.options.length){
     acc.innerHTML=options;acc.dataset.options=options;
     acc.value=prior==='only'||opts.includes(prior.slice(2))?prior:opts.length===1?'a:'+opts[0]:'';
   }
   spPreview();
+}
+function existingExpense(tag,date,payer,amt,cur,personalAmount,personalCurrency){
+  return splits.find(x=>x.kind!=='settle'&&x.tag===tag&&x.date===date&&x.payer===payer&&(
+    (x.cur||'TWD')===cur&&Number(x.amt)===amt ||
+    payer===ME&&tx.some(t=>'x'+t.id===x.id&&(
+      (t.cur||'TWD')===cur&&Number(t.amt)===amt ||
+      (t.cur||'TWD')===personalCurrency&&Number(t.amt)===personalAmount))))
+}
+// A waiver applies only to the exact visible submission and is consumed synchronously.
+let extraExpense='';
+function checkExistingExpense(form,match,fields){
+  if(!match)return false;
+  const key=JSON.stringify([bookKey(''),match.id,match.tag,...fields]);
+  if(extraExpense===key)return false;
+  const currentBook=bookKey(''),active=()=>currentBook===bookKey('')&&!form.hidden&&!form.closest('.scrim').hidden&&
+    (form===$('sheet')?!editId:spTag===match.tag);
+  const show=()=>{
+    if(!active())return;
+    if(form===$('sheet'))closeSheet();else{tripDrafts.delete(spKey());$('spForm').hidden=true;closeSplit()}
+    openSplit(match.tag);
+    const el=[...$('spList').querySelectorAll('[data-expense-id]')].find(e=>e.dataset.expenseId===match.id);
+    if(el){el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'center'})}
+  };
+  toast('同日已有「'+(match.item||'共同花費')+'」'+fxAmt(match.amt,match.cur||'TWD')+' 的分帳。','查看原紀錄',show,'另外記一筆',()=>{
+    if(!active())return;
+    extraExpense=key;try{form.requestSubmit()}finally{extraExpense=''}
+  });return true
 }
 function spMatch(amt,cur){
   return tx.filter(t=>t.kind==='out'&&t.date===$('spDate').value&&Number(t.amt)===amt&&(t.cur||'TWD')===cur&&!t.review&&tagsOf(t).includes(spTag))
@@ -2178,14 +2223,18 @@ function spPreview(){
   const cross=mine&&a.startsWith('a:')&&cur!==curOf(acc);
   $('spForeign').hidden=!cross;
   if(cross)$('spForeign').firstElementChild.textContent='實際從'+acc+'扣了多少（'+curOf(acc)+'）';
+  const duplicate=amt>0&&existingExpense(spTag,$('spDate').value,$('spPayer').value,amt,cur,
+    cross?numv($('spForeignAmt').value):null,cross?curOf(acc):null);
   const match=mine&&amt>0&&spMatch(amt,cur).length;
-  $('spDuplicate').hidden=!match||a==='only';
-  $('spDuplicate').textContent='個人帳已有同日同額的旅行支出。若是同一筆，請選「只記分帳」。';
+  $('spDuplicate').hidden=!duplicate&&(!match||a==='only');
+  $('spDuplicate').textContent=duplicate?'同日已有同額分帳，請先核對。':'個人帳已有同額支出。若是同一筆，請選「這筆我已經記過了」。';
   const n=spAmong?.length||0,ws=spInputs(),diff=amt-Object.values(ws).reduce((v,x)=>v+(numv(x)||0),0);
-  const part=!spAmong?.includes(ME)?0:spCustom?numv(ws[ME])||0:amt/n;
-  const fmt=x=>fxAmt(Math.round(x*100)/100,cur);
+  const weights=spAmong.map(p=>[p,spCustom?numv(ws[p])||0:1]).filter(([,v])=>v>0);
+  const factor=cur==='TWD'?1:100;
+  const part=amt>0&&weights.length?(allocateTrip(Math.round(amt*factor),weights,$('spPayer').value).find(o=>o.p===ME)?.n||0)/factor:0;
+  const fmt=x=>(cur==='TWD'?'':'約 ')+fxAmt(Math.round(x*100)/100,cur);
   $('spPreview').textContent=!n?'請選擇要分攤的人':!(amt>0)?'':spCustom&&Math.abs(diff)>.001?(diff<0?'多分了 ':'還有 ')+fmt(Math.abs(diff))+(diff>0?' 沒分完':''):
-    '我分攤約 '+fmt(part)+(mine?'，可收回約 '+fmt(amt-part):'');
+    '我分攤 '+fmt(part)+(mine?'，可收回 '+fmt(Math.round(amt*factor)/factor-part):'');
   const next=mine&&a!=='only'?a?'記入'+acc+'並分帳':'選擇付款帳戶':'只記分帳';
   if($('spSave').textContent!==next)$('spSave').textContent=next;
 }
@@ -2230,12 +2279,15 @@ $('spForm').addEventListener('submit',e=>{
   const rate=cur==='TWD'?1:Number(rates[cur]);
   if(!cur||!(rate>0)){toast('請先補上匯率');return}
   const ts=Date.now(),item=$('spItem').value.trim(),choice=$('spAccount').value,personal=payer===ME&&choice!=='only';
+  const cross=personal&&choice.startsWith('a:')&&curOf(choice.slice(2))!==cur;
+  const existing=existingExpense(spTag,date,payer,amt,cur,cross?numv($('spForeignAmt').value):null,cross?curOf(choice.slice(2)):null);
+  if(checkExistingExpense($('spForm'),existing,[date,payer,item,amt,cur,choice,$('spForeignAmt').value,spAmong,shares]))return;
   const id=newId(),ops=[];let exchange=rate;
   if(personal){
     const acc=choice.slice(2),cat=spCategory();
     if(!choice.startsWith('a:')||!ALLACC.includes(acc)){toast('選擇付款帳戶，已記過就選「只記分帳」');$('spAccount').focus();return}
     if(!cat){toast('請先新增支出分類');return}
-    if(spMatch(amt,cur).some(t=>t.acc===acc)&&$('spDuplicate').dataset.ok!==JSON.stringify([spKey(),acc,amt,cur,date,item])){
+    if(!existing&&spMatch(amt,cur).some(t=>t.acc===acc)&&$('spDuplicate').dataset.ok!==JSON.stringify([spKey(),acc,amt,cur,date,item])){
       const key=JSON.stringify([spKey(),acc,amt,cur,date,item]);
       toast('同日已有同額支出。確定是另一筆？','另記一筆',()=>{if(!$('spForm').hidden&&spKey()===JSON.parse(key)[0]){$('spDuplicate').dataset.ok=key;$('spForm').requestSubmit()}});
       return
@@ -2551,7 +2603,9 @@ function monthlySummary(s){
     <span aria-hidden="true">＋</span><span>上月累積<b class="num">${money(s.carry)}</b></span></div>`;
   const outside=[s.annualOut?'年度項目 '+money(s.annualOut):'',s.tripOut?'旅行 '+money(s.tripOut):''].filter(Boolean);
   const note=outside.length?`<p class="plan-note">本月共花 ${money(s.actual)}，含${outside.join('、')}。</p>`:'';
-  return budgetHero('本月預算','本月可用',s.limit,s.out,parts+note);
+  const future=ym()>todayStr().slice(0,7);
+  return budgetHero(future?'預估本月預算':'本月預算',future?'預估可用預算':'本月可用',s.limit,s.out,parts+note+
+    (future&&s.carry?'<p class="plan-note">累積金額依目前已入帳的支出估算。</p>':''));
 }
 let annualFormBook='';
 function renderBudgetYear(s){
@@ -2834,14 +2888,17 @@ function render(){{const yr=showYear();$('prev').setAttribute('aria-label',yr?'�
       if(extra.length)l=sortTx(l.concat(allM?extra:extra.filter(inMonth)));
     }
     if(ql)l=l.filter(t=>[t.cat,t.acc,t.to,t.note,t.date,String(t.amt)].join(' ').toLowerCase().includes(ql));
-    if(advOn){l=l.filter(t=>{const fx=t.kind==='adj'&&t.cur!=='TWD'?(Number(t.rate)||NaN):rateOf(t);if(!fx&&[adv.min,adv.max].some(v=>v!==''&&v!=null))return false;const a=Math.abs(Number(feeFilter()&&t.kind==='xfer'?t.fee:t.amt)||0)*fx;return (adv.min===''||adv.min==null||a>=adv.min)&&(adv.max===''||adv.max==null||a<=adv.max)&&(!adv.from||t.date>=adv.from)&&(!adv.to||t.date<=adv.to)&&(!adv.acc||t.acc===adv.acc||t.to===adv.acc)})}
+    if(advOn){l=l.filter(t=>{const fx=t.kind==='adj'&&t.cur!=='TWD'?(Number(t.rate)||NaN):rateOf(t);if(!fx&&[adv.min,adv.max].some(v=>v!==''&&v!=null))return false;const a=Math.abs(Number(expenseList()&&feeRow(t)?t.fee:t.amt)||0)*fx;return (adv.min===''||adv.min==null||a>=adv.min)&&(adv.max===''||adv.max==null||a<=adv.max)&&(!adv.from||t.date>=adv.from)&&(!adv.to||t.date<=adv.to)&&(!adv.acc||t.acc===adv.acc||!expenseList()&&t.to===adv.acc)})}
     if(frev)l=l.filter(t=>t.review);
     if(ftag)l=l.filter(t=>tagsOf(t).includes(ftag));
     const showCal=F('calendar')&&calOn&&!allM&&!ql&&!advOn&&!frev&&!fcat&&!ftag;$('cal').hidden=!showCal;$('calB').hidden=!F('calendar');$('calB').setAttribute('aria-pressed',showCal);
     if(fday&&!fday.startsWith(ym()+'-'))fday=null;
     $('advB').classList.toggle('on',advOn);
     if(fcat)l=l.filter(t=>(!fcat.actual||t.date<=today)&&matchCategory(t));
-    if(filt!=='all')l=l.filter(t=>t.kind===filt||(filt==='out'&&feeFilter()&&t.kind==='xfer'));
+    if(filt!=='all')l=l.filter(t=>t.kind===filt||filt==='out'&&feeRow(t));
+    // Keep the original id for editing. A transfer principal is never a second expense.
+    if(expenseList())l=l.map(t=>feeRow(t)?{...t,feeOnly:true}:t);
+    else if(adv.acc)l=l.map(t=>feeRow(t)&&t.acc!==adv.acc?{...t,fee:0}:t);
     if(showCal){drawCal(l);if(fday)l=l.filter(t=>t.date===fday)}
     const problem=invalidRange();
     if(problem){
@@ -3748,6 +3805,18 @@ function stSearch(recovered=false){
   })().finally(()=>{if(current())panel.searching=null});
   return panel.searching
 }
+// Only scroll the active field. Never re-focus a stock after a quote arrives.
+function revealShares(){
+  const field=document.activeElement,sheet=$('stSheet');
+  if(!field||!$('stList').contains(field)||!field.matches('input'))return;
+  const v=window.visualViewport,rect=field.getBoundingClientRect(),bounds=sheet.getBoundingClientRect();
+  const top=Math.max(bounds.top+(sheet.querySelector('.hd')?.offsetHeight||0),v?.offsetTop||0)+12;
+  const bottom=Math.min(sheet.querySelector('.acts').getBoundingClientRect().top,bounds.bottom,
+    v?v.offsetTop+v.height:innerHeight)-12;
+  if(rect.bottom>bottom||rect.top<top)sheet.scrollTop+=(rect.top+rect.bottom-top-bottom)/2
+}
+$('stList').addEventListener('focusin',()=>requestAnimationFrame(revealShares));
+window.visualViewport?.addEventListener('resize',()=>requestAnimationFrame(revealShares));
 function stAdd(id){
   const meta=st.meta||server?.quotes,preview=st.preview;
   const ex=(st.hold||[]).findIndex(x=>x.id===id||
@@ -4172,7 +4241,8 @@ $('sBars').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.t
 $('sM').onclick=()=>{statY=false;$('sM').setAttribute('aria-pressed','true');$('sY').setAttribute('aria-pressed','false');render()};
 $('sY').onclick=()=>{statY=true;$('sY').setAttribute('aria-pressed','true');$('sM').setAttribute('aria-pressed','false');render()};
 $('q').addEventListener('input',e=>{q=e.target.value;render()});
-addEventListener('hashchange',()=>{if(location.hash!=='#list'){fcat=null;frev=false;ftag=null}});
+// Preserve manual filters together across tabs. Scoped entry points call clearFilters().
+addEventListener('hashchange',()=>{if(location.hash!=='#list'){frev=false;ftag=null}});
 $('fChips').innerHTML=[['all','全部'],['out','支出'],['in','收入'],['xfer','轉帳']].map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${k==='all'}">${l}</button>`).join('');
 $('fChips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;filt=b.dataset.f;
   if(fcat&&filt!==fcat.kind)fcat=null;
@@ -4331,21 +4401,25 @@ function recurringNote(note){
 // 補登過去的紀錄時，預設只記一筆。明確選擇補記才建立缺漏的月份。
 function repeatPlan(){
   const date=$('fDate').value||todayStr(),today=todayStr(),month=today.slice(0,7),start=date.slice(0,7);
-  const [y,m,day]=date.split('-').map(Number),done=start>month?start:month;
+  const [y,m,day]=date.split('-').map(Number);
   const onMonth=(y,m)=>ymd(new Date(y,m,Math.min(day,dim(y,m))));
-  const next=onMonth(+done.slice(0,4),+done.slice(5));
+
   const acc=$(kind==='xfer'?'fFrom':'fAcc').value,to=kind==='xfer'?$('fTo').value:'';
   const amt=numv($('fAmt').value),note=recurringNote($('fNote').value.trim()),dates=[];
   // 不能拿第一筆的匯率或換匯實收，代替其他月份實際的交易條件。
   const foreign=start<month&&(curOf(acc)!=='TWD'||(kind==='xfer'&&curOf(to)!=='TWD'));
-  let skipped=0,tooLong=false;
-  if(start<month&&!foreign){
+  let skipped=0,tooLong=false,done=start>month?start:month;
+  if(start<month){
     const existing=new Set(tx.filter(t=>t.kind===kind&&Number(t.amt)===amt&&t.acc===acc&&
       (kind==='xfer'?t.to===to:t.cat===cat)&&(t.note||'').trim()===note).map(t=>t.date.slice(0,7)));
-    for(let i=0;i<=24;i++){
+    // A past first charge doesn't settle a later date this month.
+    const [cy,cm]=month.split('-').map(Number);
+    if(onMonth(cy,cm-1)>today&&!existing.has(month))done=ymd(new Date(cy,cm-2,1)).slice(0,7);
+    if(!foreign)for(let i=0;i<=24;i++){
       const d=onMonth(y,m+i);if(d>today)break;
       if(i===24){tooLong=true;dates.length=0;break}
       if(existing.has(d.slice(0,7)))skipped++;else dates.push(d)}}
+  const next=onMonth(+done.slice(0,4),+done.slice(5));
   return {date,day,done,next,amt,note,dates,skipped,tooLong,foreign}}
 function repUI(){
   splitUI();
@@ -4435,6 +4509,34 @@ function reviewTxConflict(){
     if(xfer)el.add(new Option('請選擇帳戶','',true,true),0)}
   drawAccChips();saveLbl()}
 $('txPending').onclick=reviewTxConflict;
+// The initiating transaction id is embedded in new rule ids. Generated months already carry a rule id.
+function seriesOf(t){
+  if(typeof t?.id!=='string'||t.review||settlementOf(t.id))return null;
+  return rules.find(r=>r.id==='src_'+t.id||(t.id.startsWith('r_'+r.id+'_')&&/^\d{6}$/.test(t.id.slice(r.id.length+3))))||null
+}
+let editingSeries=null;
+function initSeries(t){
+  const r=seriesOf(t);
+  editingSeries=r?{...r}:null;
+  $('seriesScope').value='single';$('seriesEdit').hidden=!r;
+  if(r){
+    $('seriesTitle').textContent='固定收支 · 每月 '+r.day+' 號'+(r.paused?'（已暫停）':'');
+    seriesLabel()
+  }
+}
+function seriesLabel(){
+  const r=editingSeries;if(!r)return;
+  const future=$('seriesScope').value==='future';
+  $('seriesHint').textContent=future?'之後的固定收支也會套用這次修改，其他已記的期數不變。':
+    r.paused?'固定收支仍會暫停。':'之後每期仍為 '+fxAmt(r.amt,curOf(r.acc))+'。';
+  $('save').textContent=future?'更新這筆與後續':'更新這一筆'
+}
+$('seriesScope').onchange=seriesLabel;
+function seriesCurrent(r){
+  const now=rules.find(x=>x.id===r.id);
+  if(now&&Object.keys(r).every(k=>r[k]===now[k]))return true;
+  toast('固定收支已變動，請重新開啟紀錄。');return false
+}
 function openSheet(t){autoTrip='';$('repBack').checked=false;txRetry=null;$('txRetry').hidden=true;sheetDone=false;accMore=false;payFix=null;tsAmong=null;$('fTs').checked=false;
   if(!cfg){openSettings();return}
   entryAmounts.clear();entryReceipts.clear();
@@ -4461,6 +4563,7 @@ function openSheet(t){autoTrip='';$('repBack').checked=false;txRetry=null;$('txR
   $('gDate').hidden=true;$('dateBtn').setAttribute('aria-expanded','false');
   $('fMore').open=!!(t&&(Number(t.amt)<0||Number(t.split)>0))||!$('gTs').hidden&&$('fTs').checked;moreUI();
   $('billIncluded').checked=false;delete $('billIncluded').dataset.target;billEntryUI();
+  initSeries(t);
   $('scrim').hidden=false;document.body.style.overflow='hidden';saveLbl();
   if(!t)setTimeout(()=>$('fAmt').focus(),60);
 }
@@ -4469,10 +4572,13 @@ function dateLbl(){saveLbl();billEntryUI();const v=$('fDate').value,b=$('dateBtn
   b.textContent=v===t?'今天':v===y?'昨天':v?(v.slice(0,4)!==t.slice(0,4)?v.slice(0,4)+'/':'')+(+v.slice(5,7))+'/'+(+v.slice(8))+(isNaN(new Date(v+'T00:00:00'))?'':'（'+WD[new Date(v+'T00:00:00').getDay()]+'）'):'日期';b.classList.toggle('off',v!==t)}
 // 「更多」：有開的選項（退款、每月重複、分帳）寫在摘要上
 function moreUI(){const on=[];if(kind==='out'&&$('fRef').checked)on.push('退款');if($('fRep').checked)on.push('每月重複');if(!$('gTs').hidden&&$('fTs').checked)on.push('和旅伴一起分');if(F('split')&&$('fSplit').checked)on.push('分攤');
-  $('moreSum').innerHTML=on.length?'更多：'+on.map(x=>'<b>'+x+'</b>').join('、'):'更多：'+(kind==='xfer'?'每月重複':kind==='in'?'標籤、每月重複':'標籤、退款、每月重複');if(on.some(x=>x!=='和旅伴一起分'))$('fMore').open=true}
+  $('moreSum').innerHTML=on.length?'更多：'+on.map(x=>'<b>'+x+'</b>').join('、'):'更多：'+(editId?(kind==='out'?'標籤、退款':'標籤'):kind==='xfer'?'每月重複':kind==='in'?'標籤、每月重複':'標籤、退款、每月重複');if(on.some(x=>x!=='和旅伴一起分'))$('fMore').open=true}
 // 儲存鈕寫出金額：記下 $125／更新紀錄／確認退款 $125
-function saveLbl(){const b=$('save');if(!b)return;if(txRetry){b.textContent='確認並重送';return}const t=editId&&tx.find(x=>x.id===editId);if(t&&t.review){b.textContent=/^【可能重複】/.test(t.note||'')?'兩筆都留':'確認';return}if(editId){b.textContent='更新紀錄';return}
+function saveLbl(){const b=$('save');if(!b)return;if(txRetry){b.textContent='確認並重送';return}const t=editId&&tx.find(x=>x.id===editId);if(t&&t.review){b.textContent=/^【可能重複】/.test(t.note||'')?'兩筆都留':'確認';return}if(editId){if(editingSeries)seriesLabel();else b.textContent='更新紀錄';return}
   const v=numv($('fAmt').value),cu=kind==='xfer'?curOf($('fFrom').value):curOf($('fAcc').value);const m=v>0?fxAmt(v,cu):'';
+  if(!m){b.textContent='輸入金額';return}
+  if(kind!=='xfer'&&!$('fAcc').value){b.textContent=kind==='in'?'選擇存入帳戶':'選擇付款帳戶';return}
+  if(kind==='xfer'&&(!$('fFrom').value||!$('fTo').value)){b.textContent=$('fFrom').value?'選擇轉入帳戶':'選擇轉出帳戶';return}
   const day=$('fDate').value,today=todayStr();
   const into=kind==='xfer'&&curOf($('fTo').value)!==cu&&numv($('fToAmt').value)>0&&m?' → '+fxAmt(numv($('fToAmt').value),curOf($('fTo').value)):'';
   const prefix=day&&day!==today?(day>today?'預計 ':'')+day.slice(day.slice(0,4)===today.slice(0,4)?5:0).replaceAll('-','/')+' · ':'';
@@ -4567,8 +4673,8 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('txResolve').hidden){c
   document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)})();
 {const openD=()=>[...document.querySelectorAll('.scrim')].filter(x=>!x.hidden).pop(),back=new Map();
   new MutationObserver(ms=>{for(const m of ms){const el=m.target;if(!el.classList.contains('scrim'))continue;
-    if(!el.hidden){if(!back.has(el))back.set(el,document.activeElement)}else{const b=back.get(el);back.delete(el);if(b&&b.focus&&document.contains(b)&&!openD())setTimeout(()=>b.focus(),0)}}}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
-  document.addEventListener('focusin',e=>{const d=openD();if(d&&!d.contains(e.target)){const f=d.querySelector('button,input,select,textarea,a[href],[tabindex="0"]');if(f)f.focus()}})}
+    if(!el.hidden){if(!back.has(el))back.set(el,document.activeElement)}else{const b=back.get(el);back.delete(el);if(b?.focus&&!openD())setTimeout(()=>{if(!openD()&&document.contains(b)&&(document.activeElement===document.body||el.contains(document.activeElement)))b.focus()},0)}}}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
+  document.addEventListener('focusin',e=>{const d=openD();if(d&&!d.contains(e.target)&&!e.target.closest('#toast button')){const f=d.querySelector('button,input,select,textarea,a[href],[tabindex="0"]');if(f)f.focus()}})}
 function calcExpr(s){const m=s.match(/\d*\.?\d+|[-+*/()]/g);if(!m||m.join('')!==s)return NaN;let i=0;
   const fac=()=>{const t=m[i++];if(t==='('){const v=ex();if(m[i++]!==')')return NaN;return v}if(t==='-')return -fac();if(t==='+')return fac();return Number(t)};
   const tm=()=>{let v=fac();while(m[i]==='*'||m[i]==='/'){const o=m[i++],r=fac();v=o==='*'?v*r:v/r}return v};
@@ -4610,6 +4716,8 @@ $('sheet').addEventListener('submit',e=>{
   if(kind==='xfer'&&curOf(d.to)!==d.cur){d.toAmt=numv($('fToAmt').value);if(!(d.toAmt>0)){toast('請輸入轉入金額');$('fToAmt').focus();return}}
   const tsTag=!editId&&kind==='out'&&$('fTs').checked&&d.amt>0?tagsOf(d)[0]:null;
   if(tsTag&&!(tsAmong&&tsAmong.l.length)){toast('至少選一個人一起分');return}
+  if(tsTag&&checkExistingExpense($('sheet'),existingExpense(tsTag,date,ME,d.amt,d.cur),
+    [date,ME,d.amt,d.cur,d.acc,d.cat,d.note,d.rate,tsAmong.l]))return;
   const wasEdit=!!editId,rep=!wasEdit&&F('repeat')&&!$('gRep').hidden&&$('fRep').checked&&d.amt>0;
   const plan=rep?repeatPlan():null;let reviewCheck=null;
   if(rep&&$('repBack').checked&&$('repBack').dataset.dates!==plan.dates.join(',')){
@@ -4628,6 +4736,17 @@ $('sheet').addEventListener('submit',e=>{
       else if(box.checked)d.id+='_incl_'+id;
       else d.ts=Math.max(d.ts,c.at+1)}}
   const changes=[{op:'upsert',tx:d,...(reviewCheck?{reviewCheck}:{}),...(cfg?.g?{baseTx:txRetry?editBaseTx:(old||null)}:{})}];
+  const sharedUpdate=wasEdit&&editingSeries&&$('seriesScope').value==='future';
+  if(sharedUpdate){
+    const r=editingSeries;
+    if(!seriesCurrent(r))return;
+    if(d.kind!==r.kind||d.amt<=0||d.split||d.date.slice(0,7)!==old.date.slice(0,7)){
+      toast('變更收支類型、分攤或月份時，請選「只改這一筆」。');return}
+    // Keep a 31st-of-month rule when editing February's shorter occurrence.
+    const day=d.date===old.date?r.day:Number(d.date.slice(8));
+    const rule={...r,day,amt:d.amt,acc:d.acc,to:d.to,fee:d.fee,cat:d.cat,note:d.note===old.note?r.note:recurringNote(d.note)};
+    changes.push({op:'rule',sourceTx:d.id,baseRule:r,rule})
+  }
   const repayment=wasEdit&&settlementOf(d.id);
   if(repayment){
     if(d.kind!=='out'||Math.sign(old.amt)!==Math.sign(d.amt)){
@@ -4648,7 +4767,7 @@ $('sheet').addEventListener('submit',e=>{
   if(!lk&&!repayment&&txRetry?.linked&&d.kind==='out')for(const x of txRetry.linked)
     if(x.op==='split'&&(x.s.kind==='settle'||d.amt>0&&tagsOf(d).includes(x.s.tag)))changes.push(x);
   if(rep){
-    const rule={id:'r'+newId().slice(1),kind:d.kind,amt:d.amt,cat:d.cat,acc:d.acc,to:d.to||'',fee:d.kind==='xfer'?d.fee:0,day:plan.day,note:plan.note,done:plan.done,paused:false};
+    const rule={id:'src_'+d.id,kind:d.kind,amt:d.amt,cat:d.cat,acc:d.acc,to:d.to||'',fee:d.kind==='xfer'?d.fee:0,day:plan.day,note:plan.note,done:plan.done,paused:false};
     changes.push({op:'rule',sourceTx:d.id,rule});
     if($('repBack').checked){
       for(const [i,day] of plan.dates.entries()){
@@ -4659,21 +4778,34 @@ $('sheet').addEventListener('submit',e=>{
   closeSheet();
   if(lk0&&!lk)toast('這筆改為私人紀錄，沒有傳給旅伴。原分帳要怎麼處理？','移除原分帳',()=>{queue({op:'splitDelete',id:lk0.id});toast('已從 #'+lk0.tag+' 分帳移除')},'保留原分帳',()=>toast('原分帳保留在 #'+lk0.tag));
   else if(ledgerGuard())toast('已存手機，恢復同步後會上傳');
+  else if(wasEdit&&editingSeries)toast(sharedUpdate?'已更新這筆與後續固定收支':'已更新這一筆，固定收支不變');
   else toast(wasEdit?(old&&old.review?'已確認':'已更新'+(repayment?(tripBy(repayment.tag)?'，共用還款不變':'，分帳還款也已更新'):lk?'，#'+lk.tag+' 分帳裡的這筆也一起改了':'')):'已記下 '+fxAmt(Math.abs(d.amt),d.cur)+(tsTag?'，也記進 #'+tsTag+' 分帳':'')+(rep?($('repBack').checked?'，共 '+(1+plan.dates.length)+' 筆':'')+'，下次 '+plan.next.replaceAll('-','/'):''));
   const [y,m]=date.split('-').map(Number);if(y&&m&&(y!==Y||m!==M)){Y=y;M=m;render()}
 });
 function settlementOf(id){return /^settle_/.test(id)&&splits.find(x=>x.kind==='settle'&&x.id===id)}
-function delTx(id,old=tx.find(x=>x.id===id)){if(!old)return;const rep=settlementOf(id),lk=rep&&tripBy(rep.tag)?null:rep||splits.find(x=>x.id==='x'+id);
+function delTx(id,old=tx.find(x=>x.id===id),scope=''){if(!old)return;
+  const rule=seriesOf(old);
+  if(rule&&!rule.paused&&!scope){
+    const book=bookKey(''),base=editingSeries?.id===rule.id&&editId===id?{...editingSeries}:{...rule};
+    const choose=s=>{
+      if(book!==bookKey('')||!seriesCurrent(base)||!tx.some(t=>t.id===id))return;
+      delTx(id,old,s)
+    };
+    render();toast('刪除這筆固定收支？','只刪這一筆',()=>choose('one'),'刪除並停止後續',()=>choose('stop'));return
+  }
+  const rep=settlementOf(id),lk=rep&&tripBy(rep.tag)?null:rep||splits.find(x=>x.id==='x'+id);
   const changes=[{op:'delete',id,...(cfg?.g?{baseTx:old}:{})}];
   if(lk)changes.push({op:'splitDelete',linkTx:id,id:lk.id});
+  const stop=scope==='stop'&&rule,paused=stop?{...rule,paused:true}:null;
+  if(stop)changes.push({op:'rule',rule:paused,baseRule:rule});
   if(!addOps(changes).length){toast('無法儲存刪除操作。');return}
-  toast('已刪除「'+(old.kind==='xfer'?'轉帳':old.cat)+' '+fxAmt(Math.abs(old.amt),old.cur||'TWD')+'」'+(lk?'，#'+lk.tag+' 分帳裡的也刪了':''),'復原',()=>{addOps([{op:'upsert',tx:old,...(cfg?.g?{baseTx:null}:{})},...(lk?[{op:'split',linkTx:id,s:lk}]:[])])})}
+  toast('已刪除「'+(old.kind==='xfer'?'轉帳':old.cat)+' '+fxAmt(Math.abs(old.amt),old.cur||'TWD')+'」'+(lk?'，#'+lk.tag+' 分帳裡的也刪了':'')+(stop?'，已停止後續記帳':scope==='one'?'，下期照常記帳':''),'復原',()=>{addOps([{op:'upsert',tx:old,...(cfg?.g?{baseTx:null}:{})},...(lk?[{op:'split',linkTx:id,s:lk}]:[]),...(stop?[{op:'rule',rule,baseRule:paused,sourceTx:id}]:[])])})}
 $('del').onclick=()=>{const id=editId,old=editBaseTx;closeSheet();delTx(id,old)};
 
 // settings
 function connUI(){const g=cfg&&cfg.g,legacy=!!cfg&&!g;
   $('setT').textContent=cfg?'設定':'開始記帳';
-  $('gBox').hidden=!gReady||(g&&!needLogin)||(legacy&&!toG);$('gLead').innerHTML=needLogin?'Google 登入已過期，重新登入一次就好，資料都還在。':'用 Google 帳戶登入就能開始。帳本會存在<b>你自己的 Google 雲端硬碟</b>，誰看得到取決於檔案的分享設定，預設只有你。';
+  $('gBox').hidden=!gReady||(g&&!needLogin)||(legacy&&!toG);$('gLead').innerHTML=needLogin?'Google 登入已過期，重新登入一次就好，資料都還在。':'用 Google 帳戶登入就能開始。帳本會存在<b>你自己的 Google 雲端硬碟</b>，誰能查看或編輯，依 Google 雲端硬碟的分享設定而定。';
   $('gPick').hidden=!(g&&!cfg.sheet&&!needLogin);$('gHi').textContent=g?cfg.email:'';
   $('gOk').hidden=!(g&&cfg.sheet&&!needLogin);$('gMore').hidden=$('gOk').hidden;$('gEmail').textContent=g?cfg.email:'';$('gAv').textContent=g?(cfg.email||'?').slice(0,1).toUpperCase():'';$('gSheet').href=g&&cfg.sheetUrl||'#';
   $('connOk').hidden=!legacy||toG;$('setMore').hidden=!cfg||(g&&(!cfg.sheet||needLogin))}
@@ -4784,7 +4916,7 @@ $('csv').onclick=()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='記帳-'+todayStr()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 };
 
-let tt;function toast(m,act,fn,act2,fn2){const t=$('toast');delete t.dataset.addDraft;t.classList.toggle('action',!!(act||act2));t.textContent=m;for(const[a,f]of [[act2,fn2],[act,fn]])if(a){const b=document.createElement('button');b.type='button';b.textContent=a;b.onclick=()=>{t.hidden=true;if(f)f()};t.appendChild(b)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,act2?9000:act?5000:1900)}
+let tt;function toast(m,act,fn,act2,fn2){const t=$('toast');delete t.dataset.addDraft;t.classList.toggle('action',!!(act||act2));t.textContent=m;if(act&&act2){const msg=document.createElement('span');msg.textContent=m;t.replaceChildren(msg)}for(const[a,f]of [[act2,fn2],[act,fn]])if(a){const b=document.createElement('button');b.type='button';b.textContent=a;b.onclick=()=>{t.hidden=true;if(f)f()};t.appendChild(b)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,act2?9000:act?5000:1900)}
 function note(m){$('note').hidden=!m;$('note').textContent=m||''}
 
 // feature switches
@@ -5181,8 +5313,11 @@ function closeCat(created){
   if($('scrim').hidden)document.body.style.overflow='';
   if(mode==='entry'){drawCats();return}
   if(catBook!==bookKey('')||!activeBook()||view!=='budget')return;
+  if(created&&budgetYear){
+    budgetYear=false;$('budgetYear').setAttribute('aria-pressed',false);$('budgetMonth').setAttribute('aria-pressed',true);render()
+  }
   const f=$('addCB'),select=f?.elements?.category;
-  if(mode==='quick'&&created&&select&&[...select.options].some(o=>o.value===created)){
+  if(created&&select&&[...select.options].some(o=>o.value===created)){
     select.value=created;select.dataset.chosen=created;
     f.elements.amount.focus({preventScroll:true});f.elements.amount.select();
     f.scrollIntoView({block:'center',behavior:'instant'});
@@ -5203,7 +5338,7 @@ $('addCat').addEventListener('submit',e=>{e.preventDefault();const n=$('ncName')
   if(!n){toast('請輸入分類名稱');return}if(n==='轉帳'||n==='手續費'){toast('「'+n+'」是保留的名稱');return}
   if(cats.some(c=>c.name===n&&c.kind===ck)){toast('已經有「'+n+'」了');return}
   if(!saveCategoryChanges([{op:'category',create:true,name:n,kind:ck,icon:newIcon,...(ck==='out'?{color:newColor}:{})}]))return;
-  if(catMode==='quick')closeCat(n);else{resetNewCategory();drawNewCategory()}
+  if(catMode==='quick'||catMode==='budget'&&ck==='out')closeCat(n);else{resetNewCategory();drawNewCategory()}
   toast('已新增「'+n+'」')
 });
 function renameCat(from,to,k){const c=cats.find(c=>c.name===from&&c.kind===k)||{},pl=(THEMES[curTheme]||THEMES.muji).pal,ops=[{op:'category',name:to,kind:k,icon:c.icon||'tag',...(k==='out'?{color:c.color!=null&&c.color!==''?c.color:Math.max(0,pl.indexOf(col(from)))}:{}),...(Number(c.budget)>0?{budget:Number(c.budget)}:{})}];
