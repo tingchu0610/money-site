@@ -28,6 +28,7 @@ a{color:var(--acc)}
 .code button{height:40px;padding:0 16px;border-radius:10px;border:0;background:var(--acc);color:#fff;font:700 15px "Noto Sans TC",sans-serif;cursor:pointer}
 pre{margin:0;max-height:220px;overflow:auto;padding:10px 12px;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre}
 .go{display:inline-block;margin-top:6px;padding:10px 16px;border-radius:12px;background:var(--acc);color:#fff;text-decoration:none;font-weight:700}
+button.go{min-height:44px;border:1px solid var(--acc);font:inherit;font-weight:700;cursor:pointer;margin-right:8px}.go.no{background:none;color:var(--acc)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -36,6 +37,7 @@ pre{margin:0;max-height:220px;overflow:auto;padding:10px 12px;font:12px/1.5 ui-m
 <header><img src="icons/icon-192.png" alt=""><div><h1>登入中…</h1><div class="note">Google 帳戶登入</div></div></header>
 <p class="lead" id="msg">正在完成登入，請稍等。</p>
 <p id="act" hidden><a class="go" href="./">打開 Maneki Neko</a></p>
+<p id="ask" hidden><button type="button" class="go" id="askYes">是，繼續登入</button> <button type="button" class="go no" id="askNo">不是</button></p>
 </main>
 <script src="config.js"></script>
 <script>
@@ -45,12 +47,26 @@ pre{margin:0;max-height:220px;overflow:auto;padding:10px 12px;font:12px/1.5 ui-m
   history.replaceState(null,'',location.pathname);
   if(p.get('error')){const e=p.get('error');show('沒有完成登入（'+(e==='access_denied'?'你取消了':/^[a-z_]{1,40}$/.test(e)?e:'未知的錯誤')+'）。可以回到 Maneki Neko 再試一次。',true);return}
   if(!p.get('code')||!C.api){show('登入網址不完整，請回到 Maneki Neko 重新按登入。',true);return}
+  // 只有這個瀏覽器自己按的登入才直接完成。從主畫面 App 或別人給的連結過來時，先問過本人：
+  // 繼續之後，按下登入的那台裝置就能打開這個帳戶的帳本。
+  const title=document.querySelector('h1'),state=p.get('state')||'';
+  let own=false;try{own=!!state&&JSON.parse(localStorage.getItem('ledger.gNonce'))===state}catch(e){}
+  if(!own){
+    if(window.top!==window.self){show('請從 Maneki Neko 重新按登入。');return}
+    const ask=document.getElementById('ask');
+    title.textContent='是你按的登入嗎？';ask.hidden=false;
+    show('如果你剛剛在 Maneki Neko 按了「使用 Google 帳戶登入」，請選「是」。\n如果是別人傳給你的連結，請選「不是」，否則對方可以打開你的帳本。');
+    const yes=await new Promise(done=>{document.getElementById('askYes').onclick=()=>done(true);document.getElementById('askNo').onclick=()=>done(false)});
+    ask.hidden=true;
+    if(!yes){title.textContent='已取消登入';show('沒有登入任何裝置，可以關掉這一頁。',true);return}
+    title.textContent='登入中…';show('正在完成登入，請稍等。')
+  }
   try{const r=await fetch(C.api+'/auth/exchange',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code:p.get('code'),state:p.get('state')||''})});
     const j=await r.json();if(!j.ok)throw new Error(j.message||j.error||('HTTP '+r.status));
     let old={};try{old=JSON.parse(localStorage.getItem('ledger.cfg')||'{}')||{}}catch(e){}
     const same=old.g&&(!old.email||old.email===j.email);
     localStorage.setItem('ledger.cfg',JSON.stringify({g:1,token:j.token,email:j.email,sheet:same?old.sheet||'':'',sheetUrl:same?old.sheetUrl||'':'',quick:same?old.quick||'':'',was:old.g&&old.email&&!same?old.email:undefined,wasSheet:old.g&&old.email&&!same?old.sheet||'':undefined}));localStorage.setItem('ledger.gNonce','null');
-    document.querySelector('h1').textContent='登入完成';
+    title.textContent='登入完成';
     if(window.opener){try{opener.postMessage({ledgerAuth:j},location.origin)}catch(e){}window.close()}
     const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     show('已用 '+j.email+' 登入。'+(ios?'\n如果你是從主畫面上的 Maneki Neko 來的，切回那個 App 就好，會自動接上。':''),true);
