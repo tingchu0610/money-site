@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v110">
+<meta name="build" content="ledger-v111">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -1600,10 +1600,20 @@ async function api(body,checkId,signal){
 // 同一時間只送一個請求（同步、共享旅行的動作都排在這條線上）
 let lineP=Promise.resolve();const inLine=fn=>{const p=lineP.then(fn,fn);lineP=p.catch(()=>{});return p};
 // 送出待傳清單：伺服器回覆「done」的編號才從清單移除（舊版伺服器沒有 done，就移除這次送出的那幾筆）
+// 兩個分頁輪流上傳時，另一分頁的手機儲存可能晚幾毫秒才看到已傳完的項目。
+// 用鎖的名稱短暫標記剛完成的編號（由瀏覽器統一管理，換手時一定看得到），避免同一筆重送。
+function markSent(ids){
+  if(!navigator.locks||!ids.length)return Promise.resolve();
+  return new Promise(ok=>navigator.locks.request('maneki-sent:'+JSON.stringify(ids),{ifAvailable:true},lock=>{ok();return lock&&new Promise(r=>setTimeout(r,8000))}).catch(ok))}
+async function sentElsewhere(){
+  try{const q=navigator.locks?.query&&await navigator.locks.query();
+    return new Set((q?.held||[]).flatMap(l=>String(l.name||'').startsWith('maneki-sent:')?JSON.parse(l.name.slice(12)):[]))}
+  catch(e){return new Set()}}
 async function sendBatch(body,checkId,origin={...cfg}){
   if(navigator.locks&&!sendBatch.inLock)return navigator.locks.request('maneki-sync',async()=>{sendBatch.inLock=true;try{return await sendBatch(body,checkId,origin)}finally{sendBatch.inLock=false}});   // 同一台的兩個分頁不同時上傳
   if(!sameBook(origin)||!activeBook())throw Object.assign(new Error('帳號已切換'),{code:'switched'});
-  const sent=readyPending().map(op=>{
+  const recent=await sentElsewhere();
+  const sent=readyPending().filter(op=>!recent.has(op.oid)).map(op=>{
     // Older offline drafts may still have the original row in this book's cache.
     if(!cfg.g || op.baseTx!==undefined || !['upsert','delete'].includes(op.op))return op;
     return {...op,baseTx:server.tx.find(t=>t.id===(op.tx?.id||op.id))||null}
@@ -1669,7 +1679,8 @@ async function sendBatch(body,checkId,origin={...cfg}){
     LS.set(bookKey('stockDrafts'),drafts);
     if(stockDrafts().length!==drafts.length)throw new Error('儲存空間不足，待傳資料仍保留在手機');
     setTimeout(()=>{if(sameBook(origin)&&activeBook()&&stockDrafts().length)toast('股票有 '+stockDrafts().length+' 筆待確認','重新打開',()=>{if(sameBook(origin)&&activeBook()&&!st)openStock()})},300)}
-  dropOps(Array.isArray(j.done)?j.done.filter(id=>rejected.get(id)?.code!=='rename_blocked'):sent.filter(o=>!/^stock/.test(o.op)).map(o=>o.oid));
+  const doneIds=Array.isArray(j.done)?j.done.filter(id=>rejected.get(id)?.code!=='rename_blocked'):sent.filter(o=>!/^stock/.test(o.op)).map(o=>o.oid);
+  dropOps(doneIds);await markSent(doneIds);
   confirmTripWrites(sent,j,rejected,origin);
   return j}
 let syncP=null,oldSrv=false,retryTimer=null,retryCount=0;
