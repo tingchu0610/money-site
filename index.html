@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v109">
+<meta name="build" content="ledger-v110">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -1470,8 +1470,9 @@ function applyOps(base,ops){const sk=JSON.parse(JSON.stringify(base.stock||STOCK
     if(o.op==='upsert'){
       // 已有同日對應項目，先不把待核對的第二筆列入餘額或統計。
       if(o.loanFor||o.manualEntry){
-        if(Array.from(m.values()).some(t=>o.loanFor?sameLoanPart(o.tx,t):sameLoanPart(t,o.tx)))continue
+        if(!m.has(o.tx.id)&&loanPeer(o.tx,Array.from(m.values()),!!o.loanFor,loanNamesOf(ac)))continue
       }
+      if(o.manualEntry&&!m.has(o.tx.id)&&Array.from(m.values()).some(t=>quickTwin(t,o.tx)))continue;
       if(o.ruleTick||o.manualEntry){
         const generated=!!o.ruleTick;
         if(Array.from(m.values()).some(t=>matchesRecurringEntry(t,o.tx,generated)))continue
@@ -1634,7 +1635,7 @@ async function sendBatch(body,checkId,origin={...cfg}){
       const linked=sent.filter(x=>x.linkTx===id);
       list.push({oid:op.oid,tx:op.tx||op.baseTx||{id},msg:r.message||'原帳戶已改名、移除或變更幣別。',
         ...(r.code==='pay_conflict'?{compare:true,payment:true}:{}),
-        ...(r.ruleMatch?{ruleMatch:r.ruleMatch,loanMatch:!!r.loanMatch}:{}),
+        ...(r.ruleMatch?{ruleMatch:r.ruleMatch,loanMatch:!!r.loanMatch,quickMatch:!!r.quickMatch}:{}),
         ...(r.code==='tx_conflict'?{compare:true,before:op.baseTx,remove:op.op==='delete'}:{}),...(linked.length?{linked}:{})});
     }
     LS.set(bookKey('txConflicts'),list);
@@ -1719,15 +1720,40 @@ function sync(manual=false){if(!cfg||(cfg.g&&!cfg.sheet))return Promise.resolve(
 async function sheetMoved(){const old=cfg.sheet;try{const me=await api({action:'me'});const n=acctStash(cfg.email,old,['outbox','cache','budget','pref.noTrips','pref.autoBudget','pref.accBudget','prefPend'])+pending().length;closeBookEditors();
   Object.assign(cfg,{sheet:me.sheet,sheetUrl:me.sheetUrl,quick:me.quick});LS.set('cfg',cfg);acctRestore(cfg.email,cfg.sheet);server=readCache();outbox=readyPending();rebuild();
   if(n)toast('這個帳號換了一份記帳表。原本那份還有 '+n+' 筆待上傳，先收著，切回那份就會補傳')}catch(e){}}
-// 配對同一天同筆本金或利息，保留手記的備註、手續費與編號。不同貸款的利息不能只比金額。
-function sameLoanPart(auto,other){
-  const part=/^l_(.+)_\d{6}_([pi])$/.exec(auto.id);
-  if(!part||/^l_.+_\d{6}_[pi]$|^settle_/.test(other.id)||other.review||
-     auto.date!==other.date||auto.kind!==other.kind||auto.acc!==other.acc||
-     Number(auto.amt)!==Number(other.amt)||(auto.cur||'TWD')!=='TWD'||(other.cur||'TWD')!=='TWD')return false;
-  if(part[2]==='p')return auto.kind==='xfer'&&auto.to===other.to&&(!other.toAmt||Number(other.toAmt)===Number(auto.amt));
-  const note=(other.note||'').trim();
-  return auto.kind==='out'&&!Number(other.split)&&(note===part[1]+' 利息'||other.cat==='利息'&&(!note||note===part[1]))
+// 同一期貸款還款：先看扣款帳戶、日期和貸款（本金看轉入的貸款帳戶，利息看分類或備註），再看金額。
+// 不依賴目前的貸款名稱或備註裡的空格。無法確定時也回傳候選，交給使用者選「同一筆」或「另記一筆」。Worker 有同一份規則。
+function loanPeer(t,list,generated,loans){
+  const auto=x=>/^l_.+_\d{6}_[pi]$/.test(x.id||''), twd=x=>(x.cur||'TWD')==='TWD';
+  if(!t||!['out','xfer'].includes(t.kind)||!twd(t)||!(Number(t.amt)>0)||generated!==auto(t))return null;
+  const day=list.filter(x=>x.id!==t.id&&!/^settle_/.test(x.id||'')&&!x.review&&twd(x)&&x.date===t.date&&x.acc===t.acc&&Number(x.amt)>0);
+  const pool=day.filter(x=>auto(x)!==generated&&x.kind===t.kind);
+  const words=x=>String(x.note||'').replace(/\s+/g,'');
+  // 備註裡「利息」「本金」前面的字是使用者對這筆貸款的稱呼；改名前的稱呼由同一天轉入該貸款的本金備註得知。
+  const label=(x,key)=>{const w=words(x),i=w.indexOf(key);return (i<0?w:w.slice(0,i)).replace(/[的:：\-－—]+$/,'')};
+  const interest=x=>x.kind==='out'&&!Number(x.split)&&(x.cat==='利息'||words(x).includes('利息'));
+  const names=loan=>new Set([loan,...day.filter(x=>x.kind==='xfer'&&x.to===loan).map(x=>label(x,'本金')).filter(Boolean)]);
+  const mine=(x,loan)=>{const n=label(x,'利息');return !n||names(loan).has(n)};
+  let c;
+  if(t.kind==='xfer'){
+    if(!generated&&!loans.includes(t.to))return null;
+    c=pool.filter(x=>x.to===t.to&&(!x.toAmt||Number(x.toAmt)===Number(x.amt)));
+  }else if(generated){
+    const loan=/^l_(.+)_\d{6}_i$/.exec(t.id)[1];
+    c=pool.filter(x=>interest(x)&&mine(x,loan));
+  }else{
+    if(!interest(t))return null;
+    c=pool.filter(x=>{const n=/^l_(.+)_\d{6}_i$/.exec(x.id)?.[1];return !!n&&mine(t,n)});
+  }
+  return c.find(x=>Number(x.amt)===Number(t.amt))||c[0]||null;
+}
+const loanNamesOf=list=>(list||[]).filter(a=>a.group==='投資・貸款').map(a=>a.name);
+// 先收到自動記帳、再手記同一筆：手記先不計入，等使用者選「同一筆」或「另記一筆」。Worker 有同一份規則。
+function quickTwin(q,t){
+  const shop=n=>String(n||'').replace(/^【可能重複】/,'').replace(/^(?:請核對金額|退款)\s*/,'').replace(/（[A-Z]{3} [\d.]+）$/,'').replace(/#\S+/g,'').trim().toLowerCase();
+  const a=shop(q.note),b=shop(t.note);
+  return /^q/.test(q.id||'')&&q.id!==t.id&&!!q.review&&!!q.acc&&!/^【可能重複】/.test(q.note||'')&&q.kind==='out'&&t.kind==='out'&&
+    q.acc===t.acc&&(q.cur||'TWD')===(t.cur||'TWD')&&Math.abs(Number(q.amt)-Number(t.amt))<0.005&&q.date===t.date&&
+    (!(Number(t.ts)>0)||!(Number(q.ts)>0)||Math.abs(Number(t.ts)-Number(q.ts))<6*3600000)&&(!a||!b||a.includes(b)||b.includes(a));
 }
 // 手記與自動入帳同日撞單才需核對。不同規則、兩筆手記仍可獨立存在。
 function matchesRecurringEntry(t,x,generated){
@@ -1766,14 +1792,14 @@ function genLoans(){if(!F('repeat'))return;const now=new Date(),today=ymd(now),o
       const owed=-((balances(ymd(new Date(y,m-1,day-1)))[a.name]||0)+extra);if(!(owed>0))break;const sp=loanSplit(owed,a);const ts=Date.now()+k*2;
       if(sp.p>0)ops.push({op:'upsert',loanFor:a.name,tx:{id:idp,kind:'xfer',date:d,amt:sp.p,cat:'轉帳',acc:a.payFrom,to:a.name,fee:0,note:a.name+' 本金',ts,cur:'TWD',rate:1}});
       // balances() already includes a pre-entered principal in every later month.
-      if(sp.p>0&&!tx.some(t=>sameLoanPart(ops.at(-1).tx,t)))extra+=sp.p;
+      if(sp.p>0&&!loanPeer(ops.at(-1).tx,tx,true,loanNamesOf(accounts)))extra+=sp.p;
       if(sp.i>0)ops.push({op:'upsert',loanFor:a.name,tx:{id:idi,kind:'out',date:d,amt:sp.i,cat:icat,acc:a.payFrom,to:'',fee:0,note:a.name+' 利息',ts:ts+1,cur:'TWD',rate:1}})}
     // 本金、利息和進度屬於同一次試算。另一台修改設定時，整組以新帳本重新計算。
     if(last&&last!==a.loanDone)ops.push({op:'account',name:a.name,loanDone:last,
       loanTick:{loanDone:a.loanDone||'',rate:a.rate,loanPay:a.loanPay,dueDay:a.dueDay,payFrom:a.payFrom}})}
   // Legacy Apps Script cannot return a review item. Leave existing entries intact.
   if(!cfg.g)for(let i=ops.length-1;i>=0;i--){
-    if(ops[i].loanFor&&tx.some(t=>sameLoanPart(ops[i].tx,t))){
+    if(ops[i].loanFor&&loanPeer(ops[i].tx,tx,true,loanNamesOf(accounts))){
       ops.splice(i,1);toast('已有相同貸款還款，這次不重複記入。')
     }
   }
@@ -1995,7 +2021,7 @@ function status(){
   if(g){note(needLogin?'Google 登入已過期，請到設定重新登入。':'');return}
   $('syncInfo').textContent=!cfg?'尚未登入':cfg.g&&!cfg.sheet?'還沒選記帳表':syncing&&!server.at?'正在讀取帳本…':syncing?'同步中…':lastErr?'上次同步沒有完成：'+lastErr+(outbox.length?`。已存手機，還有 ${outbox.length} 筆等待上傳`:''):outbox.length?`已存手機，還有 ${outbox.length} 筆等待上傳`:count?'有未同步的紀錄，請確認變更':'已同步'+(t?`（${t.getMonth()+1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}）`:'');
   if(!needLogin&&activeBook()&&!holdRename()&&count&&txConflicts()[0].ruleMatch){
-    note(txConflicts()[0].loanMatch?'有一筆和貸款還款相同。':'有一筆和固定收支相同。');
+    note(txConflicts()[0].loanMatch?'有一筆和貸款還款相同。':txConflicts()[0].quickMatch?'有一筆和自動記帳相同。':'有一筆和固定收支相同。');
     const review=document.createElement('button');
     review.type='button';review.className='lnk';review.textContent='核對紀錄';review.onclick=reviewTxConflict;
     $('note').appendChild(review);return
@@ -5411,7 +5437,8 @@ function compareTxChanges(item){
   const recurring=!!item.ruleMatch,matched=recurring&&tx.find(t=>t.id===item.ruleMatch);
   $('txMineLabel').textContent=recurring?'尚未計入的這筆':'我的變更';
   if(recurring)$('txWhy').textContent=current?'這期已記入，請核對目前的紀錄。':
-    matched?(item.loanMatch?'這是同一筆貸款還款嗎？目前只算一筆。':'這是同一筆固定收支嗎？目前只算一筆。'):'原本相同的紀錄已移除，這筆還沒記入。';
+    matched?(item.loanMatch?'這是同一筆貸款還款嗎？目前只算一筆。'+(loanReplace(item,matched,proposed)?'選「同一筆」會以這筆的實際金額為準。':''):
+      item.quickMatch?'這是同一筆自動記帳嗎？目前只算一筆。選「同一筆」會沿用你填的分類和備註。':'這是同一筆固定收支嗎？目前只算一筆。'):'原本相同的紀錄已移除，這筆還沒記入。';
   $('txCurrent').textContent=pay?paymentStatus(proposed.to,card):describe(current||matched);
   $('txKeep').textContent=pay?'不再記帳':recurring&&!current?matched?'同一筆':'略過':'保留目前';
   $('txApply').textContent=pay||recurring?'另記一筆':'用我的變更';
@@ -5437,12 +5464,21 @@ function compareTxChanges(item){
       }
       if(!addOps([op,...(item.linked||[])]).length){toast('無法儲存，請稍後再試。');return}
     }
+    // 「同一筆」：自動記帳沿用手記的分類和備註並確認；貸款以實際記錄的金額為準。原紀錄的 ID 不變。
+    if(!useMine&&recurring&&!current&&matched&&proposed){
+      const ops=item.quickMatch?[{op:'upsert',tx:{...matched,cat:proposed.cat||matched.cat,note:proposed.note||matched.note,review:false},baseTx:matched}]:
+        loanReplace(item,matched,proposed)?[{op:'delete',id:matched.id,baseTx:matched},{op:'upsert',tx:proposed,baseTx:null,loanConfirmed:true}]:[];
+      if(ops.length&&!addOps(ops).length){toast('無法儲存，請稍後再試。');return}
+    }
     dropTxConflict(item.oid);closeTxResolve();
-    if(txConflicts().length)reviewTxConflict();else toast(useMine?'已選用我的變更':'已保留目前的紀錄');
+    if(txConflicts().length)reviewTxConflict();else toast(useMine?'已選用我的變更':recurring&&matched?'已核對為同一筆':'已保留目前的紀錄');
   };
   $('txKeep').onclick=()=>decide(false);$('txApply').onclick=()=>decide(true)
 }
 
+// 先自動入帳、後手記的貸款：金額不同時，「同一筆」以手記的實際金額取代自動試算。
+const loanReplace=(item,matched,proposed)=>!!(item.loanMatch&&matched&&proposed&&/^l_.+_\d{6}_[pi]$/.test(matched.id)&&
+  !/^l_/.test(proposed.id)&&Number(matched.amt)!==Number(proposed.amt));
 const txConflicts=()=>LS.get(bookKey('txConflicts'),[]);
 function dropTxConflict(id){LS.set(bookKey('txConflicts'),txConflicts().filter(x=>x.oid!==id));status()}
 function reviewTxConflict(){
