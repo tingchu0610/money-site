@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v111">
+<meta name="build" content="ledger-v112">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -1456,7 +1456,7 @@ $('oldPending').onclick=()=>{const old=legacyPending();if(!old.length||!cfg||!ac
   if(!confirm('舊版有 '+old.length+' 筆待傳紀錄，沒有記帳表編號。確定全都屬於目前這份記帳表嗎？取消會保留在這台裝置。'))return;
   if(!activeBook()||!storePending(old.map(o=>({...o,oid:o.oid||newOid(),...owner(cfg)}))))return;
   LS.set('outbox',LS.get('outbox',[]).filter(o=>o.ownerSheet||o.ownerEmail));outbox=readyPending();rebuild();sync()};
-let splits=[],members={},rules=[],tx=[],budgets={},syncing=false,lastErr='',rates=server.rates||{TWD:1};
+let splits=[],members={},rules=[],tx=[],budgets={},syncing=false,lastErr='',rates=server.rates||{TWD:1},tsAmong=null;
 // 舊版 Apps Script 沒有回傳帳戶清單時，沿用最早的帳戶設定
 const normAcc=j=>Array.isArray(j.accounts)?j.accounts:DEFAULT_ACC.map(a=>({...a}));
 
@@ -1472,7 +1472,7 @@ function applyOps(base,ops){const sk=JSON.parse(JSON.stringify(base.stock||STOCK
       if(o.loanFor||o.manualEntry){
         if(!m.has(o.tx.id)&&loanPeer(o.tx,Array.from(m.values()),!!o.loanFor,loanNamesOf(ac)))continue
       }
-      if(o.manualEntry&&!m.has(o.tx.id)&&Array.from(m.values()).some(t=>quickTwin(t,o.tx)))continue;
+      if(o.manualEntry&&!o.ruleTick&&!o.baseTx&&!o.payCheck&&!o.settlementRef&&!o.repeatBackfill&&!m.has(o.tx.id)&&Array.from(m.values()).some(t=>quickTwin(t,o.tx)))continue;
       if(o.ruleTick||o.manualEntry){
         const generated=!!o.ruleTick;
         if(Array.from(m.values()).some(t=>matchesRecurringEntry(t,o.tx,generated)))continue
@@ -1749,7 +1749,8 @@ function loanPeer(t,list,generated,loans){
     if(!generated&&!loans.includes(t.to))return null;
     c=pool.filter(x=>x.to===t.to&&(!x.toAmt||Number(x.toAmt)===Number(x.amt)));
   }else if(generated){
-    const loan=/^l_(.+)_\d{6}_i$/.exec(t.id)[1];
+    const loan=/^l_(.+)_\d{6}_i$/.exec(t.id)?.[1];
+    if(!loan)return null;
     c=pool.filter(x=>interest(x)&&mine(x,loan));
   }else{
     if(!interest(t))return null;
@@ -5477,8 +5478,10 @@ function compareTxChanges(item){
     }
     // 「同一筆」：自動記帳沿用手記的分類和備註並確認；貸款以實際記錄的金額為準。原紀錄的 ID 不變。
     if(!useMine&&recurring&&!current&&matched&&proposed){
-      const ops=item.quickMatch?[{op:'upsert',tx:{...matched,cat:proposed.cat||matched.cat,note:proposed.note||matched.note,review:false},baseTx:matched}]:
-        loanReplace(item,matched,proposed)?[{op:'delete',id:matched.id,baseTx:matched},{op:'upsert',tx:proposed,baseTx:null,loanConfirmed:true}]:[];
+      // 手記時一起記的個人分帳跟著留下的那筆走，不因選「同一筆」而遺失。
+      const relink=(item.linked||[]).map(o=>({...o,linkTx:matched.id,...(o.s?.id==='x'+proposed.id?{s:{...o.s,id:'x'+matched.id}}:{})}));
+      const ops=item.quickMatch?[{op:'upsert',tx:{...matched,cat:proposed.cat||matched.cat,note:proposed.note||matched.note,review:false},baseTx:matched},...relink]:
+        loanReplace(item,matched,proposed)?[{op:'delete',id:matched.id,baseTx:matched},{op:'upsert',tx:proposed,baseTx:null,loanConfirmed:true},...(item.linked||[])]:[];
       if(ops.length&&!addOps(ops).length){toast('無法儲存，請稍後再試。');return}
     }
     dropTxConflict(item.oid);closeTxResolve();
