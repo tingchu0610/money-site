@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v113">
+<meta name="build" content="ledger-v114">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -378,7 +378,7 @@ body.waitBook main>section[id^="v-"],body.waitBook nav,body.waitBook #note{displ
 .spit{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:15px}.spit>b,.spit>.num{text-align:right;white-space:nowrap}.spit>button{justify-self:end;padding:0;white-space:nowrap}.spit small{display:block;color:var(--mute);font-size:12px}.spit button{border:0;background:none;color:var(--mute);font-size:14px;min-height:40px}.spit button.arm{color:var(--acc);font-weight:700}
 .spcu{display:grid;grid-template-columns:5em minmax(0,1fr);gap:6px 8px;align-items:center;font-size:14px}.spcu .fld{height:40px}
 .tagl{display:grid;gap:8px}.htrh{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;min-height:40px;text-align:left;font-size:15px;color:var(--ink)}.htrh>b{font:var(--hw) 17px/1.2 var(--hf);flex:none}.htrh span{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden}.htrh span b{color:var(--ink)}.htrh .live{font-style:normal;font-size:11px;font-weight:700;color:var(--accInk);background:var(--acc);border-radius:999px;padding:1px 8px}.htrh[aria-expanded=true] span{visibility:hidden}.htrh .chev{font-style:normal;color:var(--mute);font-size:20px;transition:transform .2s}.htrh[aria-expanded=true] .chev{transform:rotate(90deg)}.htra{display:block;margin-top:10px;font-size:14px;color:var(--acc);text-decoration:none;text-align:right}.tagi{background:var(--sel);border-radius:12px}.tagi.on{box-shadow:0 0 0 2px var(--acc)}.tagi .tagh{display:flex;align-items:stretch}.tagi .tagh>button:first-child{flex:1}.tagi .more{flex:none;width:48px;border:0;background:none;color:var(--mute);font-size:20px}
-.tagi .live{display:inline-block;font-size:11px;font-weight:700;color:var(--accInk);background:var(--acc);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+.tagi .tagh button small,.tagi .tsp{color:var(--ink);color:color-mix(in srgb,var(--mute) 70%,var(--ink))}.tagi .live{display:inline-block;font-size:11px;font-weight:700;color:var(--accInk);background:var(--acc);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
 .taga{display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 12px}.taga .btn{height:38px;font-size:14px;padding:0 14px}.taga .btn.arm{color:var(--acc);border-color:var(--acc);font-weight:700}.tagl .tagh>button:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;border:0;background:var(--sel);border-radius:12px;padding:10px 12px;font-size:15px;color:var(--ink)}
 .tagl small{grid-column:1/-1;color:var(--mute);font-size:12px}.tagl b{font-variant-numeric:tabular-nums}
 .tripf{display:flex;gap:8px;margin-top:10px}.tripf .fld{flex:1}
@@ -833,7 +833,7 @@ select.fld{-webkit-appearance:none;appearance:none;padding-right:38px;background
 .hrow .miss{color:var(--acc);font-weight:600}.hrow .hmp{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}.hrow .hmp input{width:118px;margin:0;text-align:right}
 .hsum{display:flex;justify-content:space-between;margin:12px 2px 0;font-size:15px}
 .adjr.del span{text-decoration:line-through;color:var(--mute)}.adjr.del::after{content:"儲存後生效";font-size:12px;color:var(--acc)}
-#stMetaD summary{cursor:pointer;color:var(--mute);list-style:none}#stMetaD summary::-webkit-details-marker{display:none}#stMetaD ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mute);line-height:1.6}
+#stMetaD summary{cursor:pointer;color:var(--mute);list-style:none;padding:4px 0}#stMetaD summary::-webkit-details-marker{display:none}#stMetaD ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mute);line-height:1.6}
 .adjr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}
 </style>
 
@@ -1182,6 +1182,8 @@ let cats=DEFAULT_CATS,OUT=[],INC=[];
 const svgI=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]||ICONS.tag}</svg>`;
 function catIcon(k,type='out'){if(k==='手續費')return 'percent';if(k==='轉帳')return 'swap';const c=cats.find(c=>c.name===k&&c.kind===type);return c&&ICONS[c.icon]?c.icon:'tag'}
 const $=id=>document.getElementById(id);
+// 關掉一層面板時，後面若還有開著的面板，底下的頁面仍然不能捲動
+function freeScroll(){document.body.style.overflow=document.querySelector('.scrim:not([hidden])')?'hidden':''}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const now=new Date();
@@ -2384,7 +2386,7 @@ function closeSplit(){
     if(data.spAmt||data.spItem||Object.values(shares).some(Boolean))
       tripDrafts.set(spKey(),{data,shares,among:[...spAmong],custom:spCustom,payer:$('spPayer').value,debit:$('spForeignAmt').dataset.debit,debitCur:$('spAccount').dataset.cur});
   }
-  $('splitScrim').hidden=true;document.body.style.overflow='';render()
+  $('splitScrim').hidden=true;freeScroll();render()
 }
 function spManage(show){
   $('spPeopleBox').hidden=!show;
@@ -3587,7 +3589,7 @@ function drawStatChoices(byCat){
 }
 function closeStatChoices(){
   $('statDialog').hidden=true;
-  document.body.style.overflow='';
+  freeScroll();
 }
 $('sDetails').onclick=()=>{
   const today=todayStr(),rows=tx.filter(t=>t.date<=today&&(statY?inYear(t):inMonth(t)));
@@ -4024,11 +4026,11 @@ function closeStock(keep){
   // 滑掉、點旁邊、Esc：改過的內容先記著，提示可以「復原」；按「取消」就是真的不要
   if(keep&&st&&st.sig0&&stSig()!==st.sig0){const ui=stDraftUi($('stDate').value);
     const original={...cfg},base=st.base,id=st.draftId;
-    $('stScrim').hidden=true;document.body.style.overflow='';st=null;
+    $('stScrim').hidden=true;freeScroll();st=null;
     toast('股票的變更沒有儲存','復原',()=>{
       if(!sameBook(original)||!activeBook()||st)return;
       openStock({ui,base,id,code:'keep'})});return}
-  $('stScrim').hidden=true;document.body.style.overflow='';st=null}
+  $('stScrim').hidden=true;freeScroll();st=null}
 $('stCancel').onclick=()=>closeStock();$('stScrim').addEventListener('click',e=>{if(e.target===$('stScrim'))closeStock(true)});
 // 這次存下去的台幣市值（手填）；美元沒有有效匯率時是 NaN，不拿 0 或 1 充數
 function stManualRate(){
@@ -5450,7 +5452,7 @@ let txRetry=null;
 let editBaseTx=null;
 function closeTxResolve(){
   // 可能是從旅行、帳戶或分類面板點「確認」進來的，關閉後保留原本的面板。
-  $('txResolve').hidden=true;document.body.style.overflow=[...document.querySelectorAll('.scrim')].some(x=>!x.hidden)?'hidden':'';
+  $('txResolve').hidden=true;freeScroll();
   $('txKeep').onclick=$('txApply').onclick=null;
   for(const k of ['txCurrent','txMine','txWhy'])$(k).textContent='';
 }
@@ -5710,7 +5712,7 @@ function discardEntryDraft(){
   if(LS.get(key,null)&&JSON.stringify(LS.get(key,null))===raw)localStorage.removeItem('ledger.'+key);
   entryDraft=null
 }
-function closeSheet(){txRetry=null;if($('toast').dataset.addDraft){$('toast').hidden=true;delete $('toast').dataset.addDraft}sheetDone=true;$('scrim').hidden=true;document.body.style.overflow=''}
+function closeSheet(){txRetry=null;if($('toast').dataset.addDraft){$('toast').hidden=true;delete $('toast').dataset.addDraft}sheetDone=true;$('scrim').hidden=true;freeScroll()}
 function calcUI(){const v=$('fAmt').value,ex=isExpr(v),r=ex?numv(v):NaN;$('amtBox').classList.toggle('ex',ex);
   $('amtBox').classList.toggle('long',v.length>7);
   $('calcR').hidden=!ex;$('calcR').innerHTML=ex?(isFinite(r)?'= <b>'+esc(fxAmt(r,curOf(kind==='xfer'?$('fFrom').value:$('fAcc').value)))+'</b>':'算式還沒打完'):''}
@@ -5794,7 +5796,7 @@ function persistEntry(){
 addEventListener('pagehide',persistEntry);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persistEntry()});
 $('scrim').addEventListener('click',e=>{if(e.target===$('scrim'))closeSheetKeep()});
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('txResolve').hidden){closeTxResolve();return}if(!$('statDialog').hidden){closeStatChoices();return}if(!$('catScrim').hidden){closeCat();return}if(!$('joinScrim').hidden){closeJoin();return}if(!$('splitScrim').hidden){closeSplit();return}if(!$('stScrim').hidden){closeStock(true);return}closeSheetKeep();closeSettings();closeAcc()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!locked){if(!$('pinScrim').hidden){closePin();return}if(!$('txResolve').hidden){closeTxResolve();return}if(!$('statDialog').hidden){closeStatChoices();return}if(!$('catScrim').hidden){closeCat();return}if(!$('joinScrim').hidden){closeJoin();return}if(!$('splitScrim').hidden){closeSplit();return}if(!$('stScrim').hidden){closeStock(true);return}closeSheetKeep();closeSettings();closeAcc()}});
 // 往下滑關閉下方面板：按住頂端的拖曳條或標題列往下拉；內容已經捲到最上面時，在面板上往下拉也可以
 (function(){const NO=new Set(['pinScrim']);let sh=null,scr=null,y0=0,x0=0,dy=0,t0=0,drag=false;
   const closeOf=s=>({statDialog:closeStatChoices,scrim:closeSheetKeep,stScrim:()=>closeStock(true),setScrim:closeSettings,txResolve:closeTxResolve,catScrim:closeCat,accScrim:closeAcc,splitScrim:closeSplit,joinScrim:closeJoin}[s.id]||(()=>{}))();
@@ -5995,7 +5997,7 @@ $('copyAppLink').onclick=async()=>{
 };
 $('gRetry').onclick=()=>{$('gWait').hidden=true;$('gLogin').click()};
 function openSettings(){$('ruleSec').open=rules.length>0;endRuleEdit();drawThemes();drawFeats();drawRules();connUI();$('setScrim').hidden=false;status();document.body.style.overflow='hidden'}
-function closeSettings(){if(!cfg&&gReady&&!$('setScrim').hidden&&!invitation)return;$('setScrim').hidden=true;if(!cfg)status();document.body.style.overflow='';if(typeof disarm==='function')disarm()}
+function closeSettings(){if(!cfg&&gReady&&!$('setScrim').hidden&&!invitation)return;$('setScrim').hidden=true;if(!cfg)status();freeScroll();if(typeof disarm==='function')disarm()}
 $('gear').onclick=openSettings;
 $('newFixed').onclick=openFixed;
 function openFixed(){
@@ -6043,7 +6045,7 @@ function closeBookEditors(){
   resetQuickBalance();
   statsBack=null;
   for(const id of ['statDialog','accScrim','catScrim','splitScrim','joinScrim'])$(id).hidden=true;
-  $('toast').hidden=true;document.body.style.overflow=$('setScrim').hidden?'':'hidden'}
+  $('toast').hidden=true;freeScroll()}
 function gUse(j,fresh=false){stopCreationWatch();setTimeout(()=>{if(invitation)checkJoin()},50);
   if(cfg.sheet&&j.sheet!==cfg.sheet){const n=acctStash(cfg.email,cfg.sheet,['outbox','cache','budget','pref.noTrips','pref.autoBudget','pref.accBudget','prefPend'])+pending().length;if(n)toast('原本那份記帳表還有 '+n+' 筆待上傳，先收著，切回那份就會補傳');closeBookEditors();acctRestore(cfg.email,j.sheet)}
   Object.assign(cfg,{sheet:j.sheet,sheetUrl:j.sheetUrl,quick:j.quick});LS.set('cfg',cfg);
@@ -6133,14 +6135,17 @@ function clearDrafts(){clearFirstInput();
   localStorage.removeItem('ledger.addDraft');
   for(const key of Object.keys(localStorage))if(key.startsWith('ledger.addDraft.')||key.startsWith('ledger.fixedDraft.'))localStorage.removeItem(key)}
 const wipeAcct=()=>{clearInvite();clearDrafts();for(const k of ['cfg',...ACCT_KEYS,'onbDone','onbAcc','onbSc','join'])localStorage.removeItem('ledger.'+k)};
+// 刪除登入資料或忘記 App 鎖密碼時，帳本留在這台裝置的草稿、標記和收起來的資料也一起清掉
+const dropKept=own=>{for(const k of Object.keys(localStorage))if(k.startsWith('ledger.')&&k.includes(own))localStorage.removeItem(k)};
+const openConflicts=email=>Object.keys(localStorage).filter(k=>k.startsWith('ledger.txConflicts.['+JSON.stringify(email)+',')).reduce((n,k)=>n+(LS.get(k.slice(7),[])||[]).length,0);
 let forgetArm=false;$('gForget').onclick=async()=>{const b=$('gForget'),sp=b.querySelector('span'),reset=()=>{forgetArm=false;sp.textContent='刪除我的登入資料';b.disabled=false};
   if(!forgetArm){disarm();forgetArm=true;sp.textContent='再按一次確定刪除';clearTimeout(armT);armT=setTimeout(disarm,6000);return}
   b.disabled=true;sp.textContent='刪除中…';
   if(pending().length||legacyPending().length)await sync();
-  const remaining=pending().length+legacyPending().length+otherPending(cfg.email)+otherStash(cfg.email);
-  if(remaining){reset();toast('還有 '+remaining+' 筆待傳，請到原帳本確認或同步後再刪除');return}
+  const remaining=pending().length+legacyPending().length+otherPending(cfg.email)+otherStash(cfg.email)+openConflicts(cfg.email);
+  if(remaining){reset();toast('還有 '+remaining+' 筆待傳或待確認，請到原帳本處理後再刪除');return}
   try{await api({action:'forget'})}catch(e){reset();toast('沒有刪除成功：'+e.message+'。連上網路再試一次，手機上的資料都還在');return}
-  wipeAcct();localStorage.removeItem('ledger.acct.'+(cfg&&cfg.email));location.reload()};
+  const email=cfg&&cfg.email;wipeAcct();localStorage.removeItem('ledger.acct.'+email);dropKept('.acct.'+email+'|');dropKept('.['+JSON.stringify(email)+',');location.reload()};
 $('gSwitch').onclick=()=>$('gOut').click();
 $('gOut').onclick=async()=>{if(!activeBook()){location.reload();return}const n=pending().length+legacyPending().length;
   try{await api({action:'logout'})}catch(e){}
@@ -6163,7 +6168,7 @@ async function manualSync(){
 }
 $('syncNow').onclick=$('guardRetry').onclick=manualSync;
 $('csv').onclick=()=>{
-  const cell=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s)&&!/^-?\d/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const cell=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s)&&!/^-?\d/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const K={out:'支出',in:'收入',xfer:'轉帳'};
   const asOf=todayStr();
   const lines=[['日期','類型','金額','幣別','匯率','台幣金額','分類','付款方式／轉出','轉入','轉入金額','手續費','備註','狀態','計入支出（台幣）','計入收入（台幣）','收支結餘（台幣）','基準日']].concat(sortTx(tx).reverse().map(t=>{
@@ -6235,7 +6240,7 @@ const padHtml=(bio)=>[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" data-k="$
 function openPin(){pinStep='new';pinFirst='';pinBuf='';$('pinT').textContent=LS.get('lockPin',null)?'更改密碼':'設定 App 鎖';drawPin('設定 4 位數密碼','打開 App 時輸入這組密碼。只存在這台裝置。');$('pinScrim').hidden=false;document.body.style.overflow='hidden'}
 function drawPin(t,sub){$('pinBody').innerHTML=`<p style="font-weight:700;margin:6px 0 2px">${t}</p><p class="hint" style="margin:0 0 14px">${sub}</p><div class="pdots" id="pinDots"><i></i><i></i><i></i><i></i></div><div class="pad" id="pinPad">${padHtml(false)}</div>`}
 function dots(el,n){el.querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i<n))}
-function closePin(){$('pinScrim').hidden=true;document.body.style.overflow='';pinStep=null;drawFeats()}
+function closePin(){$('pinScrim').hidden=true;freeScroll();pinStep=null;drawFeats()}
 $('pinCancel').onclick=closePin;
 $('pinBody').addEventListener('click',async e=>{const k=e.target.closest('[data-k]');if(!k)return;const v=k.dataset.k;
   if(pinStep==='bio'){return}
@@ -6253,13 +6258,15 @@ $('pinBody').addEventListener('click',async e=>{if(pinStep!=='bio')return;
 // 鎖定畫面
 let locked=false,hidAt=0,lockBuf='',lockFails=0,lockUntil=0;
 const lockOn=()=>F('lock')&&(LS.get('lockPin',null)||LS.get('lockId',''));
-function lockNow(){if(!lockOn())return;locked=true;lockBuf='';$('lockScr').hidden=false;$('lockMsg').textContent='';const pin=!!LS.get('lockPin',null),bio=!!LS.get('lockId','');
+// 鎖定時，後面的畫面不能用鍵盤或旁白讀到
+function shut(on){for(const el of document.body.children)if(el!==$('lockScr'))el.inert=on}
+function lockNow(){if(!lockOn())return;locked=true;lockBuf='';$('lockScr').hidden=false;shut(true);$('lockMsg').textContent='';const pin=!!LS.get('lockPin',null),bio=!!LS.get('lockId','');
   $('lockT').textContent=pin?'輸入密碼解鎖':'用 '+bioName()+' 解鎖';$('lockDots').hidden=!pin;$('lockPad').innerHTML=pin?padHtml(bio):`<button type="button" class="btn pri" data-k="bio" style="grid-column:1/-1">用 ${bioName()} 解鎖</button>`;dots($('lockDots'),0);
   if(bio)setTimeout(bioUnlock,250)}
 let bioBusy=false;
 async function bioUnlock(){if(bioBusy||!locked)return;bioBusy=true;try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:ub64(LS.get('lockId','')),transports:['internal']}],userVerification:'required',hints:['client-device'],timeout:60000}});unlocked()}
   catch(e){if(LS.get('lockPin',null))$('lockMsg').textContent='';else $('lockMsg').textContent='沒有解鎖，再試一次'}bioBusy=false}
-function unlocked(){locked=false;lockBuf='';lockFails=0;$('lockScr').hidden=true}
+function unlocked(){locked=false;lockBuf='';lockFails=0;$('lockScr').hidden=true;shut(false)}
 $('lockPad').addEventListener('click',async e=>{const k=e.target.closest('[data-k]');if(!k)return;const v=k.dataset.k;
   if(v==='bio'){bioUnlock();return}
   if(Date.now()<lockUntil){$('lockMsg').textContent='請 '+Math.ceil((lockUntil-Date.now())/1000)+' 秒後再試';return}
@@ -6270,8 +6277,7 @@ $('lockPad').addEventListener('click',async e=>{const k=e.target.closest('[data-
   if(lockFails>=5){lockUntil=Date.now()+30000;lockFails=0;$('lockMsg').textContent='錯太多次，30 秒後再試'}else $('lockMsg').textContent='密碼不對，再試一次'});
 let forgotArm=false;
 $('lockForgot').onclick=()=>{if(!forgotArm){forgotArm=true;$('lockMsg').textContent=outbox.length?'會登出並清掉這台裝置上的資料（還有 '+outbox.length+' 筆沒上傳會遺失）。記帳表裡的資料不受影響。再按一次確定':'會登出並清掉這台裝置上的資料，記帳表裡的資料不受影響，重新登入就回來了。再按一次確定';return}
-  clearDrafts();localStorage.removeItem('ledger.'+bookKey('txConflicts'));for(const k of queueKeys())localStorage.removeItem(k);
-  ['cfg','cache','outbox','lockPin','lockId'].forEach(k=>localStorage.removeItem('ledger.'+k));feat.lock=0;LS.set('feat',feat);location.reload()};
+  dropKept(bookKey(''));wipeAcct();['lockPin','lockId'].forEach(k=>localStorage.removeItem('ledger.'+k));feat.lock=0;LS.set('feat',feat);location.reload()};
 // 開了 App 鎖時，切到背景就先蓋住畫面（App 切換器的縮圖看不到金額），回來 1 分鐘內直接打開
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hidAt=Date.now();if(lockOn()&&!locked)$('lockCover').hidden=false}
   else{$('lockCover').hidden=true;if(!locked&&hidAt&&Date.now()-hidAt>60000)lockNow()}});
@@ -6423,7 +6429,7 @@ function drawAccList(){
   restoreCardDrafts(draft)
 }
 function openAcc(){if(!requireBook())return;resetQuickBalance();delAcc=null;editAcc=null;drawAccList();$('accScrim').hidden=false;document.body.style.overflow='hidden'}
-function closeAcc(){$('accScrim').hidden=true;document.body.style.overflow='';resetQuickBalance()}
+function closeAcc(){$('accScrim').hidden=true;freeScroll();resetQuickBalance()}
 $('mAcc').onclick=openAcc;$('mAcc2').onclick=openAcc;$('accClose').onclick=closeAcc;
 $('accScrim').addEventListener('click',e=>{if(e.target===$('accScrim'))closeAcc()});
 $('accList').addEventListener('input',e=>{const f=e.target.closest('[data-card-check],[data-bf2]');if(f){f.dataset.dirty='1';if(f.hasAttribute('data-card-check'))previewCard(f)}});
@@ -6607,7 +6613,7 @@ function openCat(mode='entry'){
 }
 function closeCat(created){
   const mode=catMode;resetNewCategory();catMode='entry';$('catScrim').hidden=true;
-  if($('scrim').hidden)document.body.style.overflow='';
+  freeScroll();
   if(mode==='entry'){drawCats();return}
   if(catBook!==bookKey('')||!activeBook()||view!=='budget')return;
   if(created&&budgetYear&&mode==='quick'){
@@ -6708,7 +6714,7 @@ async function checkJoin(){const code=invitation;if(!code)return;
       ${j.mine?`<span class="lbl">你自己也有 ${j.mine} 筆 #${esc(j.tag)} 的分帳</span><div class="chips" id="jnMerge"><button type="button" class="chip" data-jm="0" aria-pressed="${!jnMerge}">分開保留</button><button type="button" class="chip" data-jm="1" aria-pressed="${jnMerge}">一起分享這 ${j.mine} 筆</button></div><p class="hint" style="margin-top:6px">${jnMerge?'這 '+j.mine+' 筆會搬進共享的分帳，旅伴都看得到。':'原有分帳和相關標籤會另取名稱，保留在你的帳本。'}</p>`:''}
       <button type="button" class="btn pri" id="jnGo" style="width:100%;margin-top:10px">加入</button>`}
   catch(e){if(epoch!==jnEpoch)return;$('jnBody').innerHTML=`<p class="hint">${esc(e.message)}</p>`;if(e.code==='bad_invite')clearInvite()}}
-function closeJoin(){$('joinScrim').hidden=true;document.body.style.overflow=''}
+function closeJoin(){$('joinScrim').hidden=true;freeScroll()}
 $('jnClose').onclick=()=>{clearInvite();closeJoin()};
 $('jnBody').addEventListener('click',async e=>{
   if(e.target.closest('#jnLogin')){closeJoin();openSettings();return}
