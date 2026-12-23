@@ -16,7 +16,7 @@ main{max-width:680px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px)
 header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 header img{width:64px;height:64px;border-radius:16px;border:1px solid var(--line)}
 h1{font:700 26px/1.2 "Noto Sans TC",sans-serif;margin:0}
-.lead{background:var(--hero);border-radius:18px;padding:16px 18px;margin:0 0 18px}
+.lead{white-space:pre-line;background:var(--hero);border-radius:18px;padding:16px 18px;margin:0 0 18px}
 ol{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:12px}
 ol>li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 56px;position:relative}
 ol>li::before{content:counter(s);position:absolute;left:14px;top:14px;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
@@ -40,9 +40,10 @@ pre{margin:0;max-height:220px;overflow:auto;padding:10px 12px;font:12px/1.5 ui-m
 <script src="config.js"></script>
 <script>
 (async()=>{const C=window.LEDGER_CONFIG||{},p=new URLSearchParams(location.search),msg=document.getElementById('msg'),act=document.getElementById('act');
-  const show=(t,btn)=>{msg.innerHTML=t;act.hidden=!btn};
+  // 網址參數和伺服器訊息一律當純文字顯示，不解析成網頁內容。
+  const show=(t,btn)=>{msg.textContent=t;act.hidden=!btn};
   history.replaceState(null,'',location.pathname);
-  if(p.get('error')){show('沒有完成登入（'+(p.get('error')==='access_denied'?'你取消了':p.get('error'))+'）。可以回到 Maneki Neko 再試一次。',true);return}
+  if(p.get('error')){const e=p.get('error');show('沒有完成登入（'+(e==='access_denied'?'你取消了':/^[a-z_]{1,40}$/.test(e)?e:'未知的錯誤')+'）。可以回到 Maneki Neko 再試一次。',true);return}
   if(!p.get('code')||!C.api){show('登入網址不完整，請回到 Maneki Neko 重新按登入。',true);return}
   try{const r=await fetch(C.api+'/auth/exchange',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code:p.get('code'),state:p.get('state')||''})});
     const j=await r.json();if(!j.ok)throw new Error(j.message||j.error||('HTTP '+r.status));
@@ -52,9 +53,9 @@ pre{margin:0;max-height:220px;overflow:auto;padding:10px 12px;font:12px/1.5 ui-m
     document.querySelector('h1').textContent='登入完成';
     if(window.opener){try{opener.postMessage({ledgerAuth:j},location.origin)}catch(e){}window.close()}
     const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    show('已用 <b>'+j.email+'</b> 登入。'+(ios?'<br>如果你是從主畫面上的 Maneki Neko 來的，切回那個 App 就好，會自動接上。':''),true);
+    show('已用 '+j.email+' 登入。'+(ios?'\n如果你是從主畫面上的 Maneki Neko 來的，切回那個 App 就好，會自動接上。':''),true);
     if(!ios)setTimeout(()=>location.replace('./'),900)}
-  catch(e){show(/fetch|network|load/i.test(e.message)?'連不上登入伺服器，請確認網路後，回到 Maneki Neko 再按一次登入。':'登入沒有成功：'+e.message+'<br>回到 Maneki Neko 再按一次登入試試。',true)}})();
+  catch(e){show(/fetch|network|load/i.test(e.message)?'連不上登入伺服器，請確認網路後，回到 Maneki Neko 再按一次登入。':'登入沒有成功：'+e.message+'\n回到 Maneki Neko 再按一次登入試試。',true)}})();
 </script>
 </body>
 </html>
