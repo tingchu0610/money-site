@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v114">
+<meta name="build" content="ledger-v115">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -1853,7 +1853,8 @@ function loanHint(name,day,from){
   const {next,check}=loanStart(accInfo(name),day);
   return '下次自動記帳日 '+ymd(next)+(check?'。本月不會自動補記，請確認期初已含本月扣款，或已手動記過。':'。')}
 function loanForm(a,inf){const banks=ALLACC.filter(x=>x!==a&&!['信用卡','投資・貸款'].includes(accInfo(x).group));const owed=-(balances()[a]||0);const pv=isLoan(inf)&&owed>0?loanSplit(owed,inf):null;
-  return `<span class="lbl">貸款還款（是貸款才需要填）</span><form data-lf="${esc(a)}" class="bf2"><label>年利率 %<input class="fld num" inputmode="decimal" value="${inf.rate||''}" placeholder="例如 2.275"></label><label>每月還款<input class="fld num" inputmode="numeric" value="${inf.loanPay||''}" placeholder="本金＋利息"></label><label>每月幾號扣款<select class="fld">${dayOpts(inf.dueDay||0)}</select></label><label>從哪個帳戶扣<select class="fld"><option value="">未設定</option>${banks.map(b=>`<option${b===inf.payFrom?' selected':''}>${esc(b)}</option>`).join('')}</select></label><small class="hint" data-loan-hint style="grid-column:1/-1">${esc(loanHint(a,inf.dueDay,inf.payFrom))}</small><button class="btn pri">儲存貸款設定</button></form>${pv?`<p class="hint">下次扣款：本金約 ${money(pv.p)}、利息約 ${money(pv.i)}。每期用當時剩下的本金重算利息，所以利息會越來越少。</p>`:'<p class="hint">填好後，每月扣款日會自動記兩筆：本金（轉帳到這個帳戶，欠款減少）和利息（支出）。</p>'}`}
+  const cat=loanPrincipal(cats)({kind:'xfer',acc:'',to:a}),both=cat?(loanCategory(a,cats)===cat?'本金和利息都':'本金')+'會算進「'+esc(cat)+'」的預算。':'';
+  return `<span class="lbl">貸款還款（是貸款才需要填）</span><form data-lf="${esc(a)}" class="bf2"><label>年利率 %<input class="fld num" inputmode="decimal" value="${inf.rate||''}" placeholder="例如 2.2"></label><label>每月還款<input class="fld num" inputmode="numeric" value="${inf.loanPay||''}" placeholder="本金＋利息"></label><label>每月幾號扣款<select class="fld">${dayOpts(inf.dueDay||0)}</select></label><label>從哪個帳戶扣<select class="fld"><option value="">未設定</option>${banks.map(b=>`<option${b===inf.payFrom?' selected':''}>${esc(b)}</option>`).join('')}</select></label><small class="hint" data-loan-hint style="grid-column:1/-1">${esc(loanHint(a,inf.dueDay,inf.payFrom))}</small><button class="btn pri">儲存貸款設定</button></form>${pv?`<p class="hint">下次扣款：本金約 ${money(pv.p)}、利息約 ${money(pv.i)}。每期用當時剩下的本金重算利息，所以利息會越來越少。${both}</p>`:'<p class="hint">填好後，每月扣款日會自動記兩筆：本金（轉帳到這個帳戶，欠款減少）和利息（支出）。'+both+'</p>'}`}
 function loanLine(n){const a=accInfo(n);if(!F('repeat')||!isLoan(a))return '';const owed=-(balances()[n]||0);if(!(owed>0))return '';if(!loanAuto(a))return `<div class="bill"><span><small>外幣貸款不會自動記還款，請每月手動記一筆轉帳（本金）和一筆支出（利息）</small></span></div>`;const nd=loanStart(a,a.dueDay).next,sp=loanSplit(owed,a);
   return `<div class="bill"><span>每月還 <b>${money(a.loanPay)}</b> · 年利率 ${a.rate}%<br><small>下次記帳 ${mdStr(nd)} · ${esc(a.payFrom)} · 本金約 ${money(sp.p)}、利息約 ${money(sp.i)}</small></span></div>`}
 let delRule=null;
@@ -2871,9 +2872,27 @@ function annualOpening(roll,p,name,year,buckets,recorded){
   }
   return cents/100;
 }
+// 貸款每月要付的是本金加利息。本金是轉帳，不算支出，但預算看的是每月要付多少：
+// 名稱包含在貸款名稱裡的分類（和自動記利息同一條規則）有設預算時，轉進這筆貸款的本金算進那個分類已用的金額。
+// 「利息」分類只放利息。從另一筆貸款轉入是轉貸，不是自己付的錢。
+const budgeted=list=>new Set(list.filter(c=>c.kind==='out'&&planAmount(c)>0).map(c=>c.name));
+function loanPrincipal(allCats,names=budgeted(allCats)){
+  const own=allCats.filter(c=>c.name!=='利息'),seen=new Map();
+  const loan=n=>{
+    if(!n)return null;
+    if(!seen.has(n)){
+      const a=accounts.find(x=>x.name===n),named=/貸/.test(n);
+      const yes=a?a.group==='投資・貸款'&&(Number(a.rate)>0||Number(a.loanPay)>0||named):named;
+      const cat=yes?loanCategory(n,own):'';
+      seen.set(n,yes?{cat:cat!=='其他'&&names.has(cat)?cat:''}:null);
+    }
+    return seen.get(n);
+  };
+  return t=>t.kind==='xfer'&&!loan(t.acc)&&loan(t.to)?.cat||'';
+}
 function budgetReport(list,allCats,y,m,cap,skipTrips){
   const start=y*12,id=start+m-1,plans=allCats.filter(c=>c.kind==='out'&&planAmount(c)>0);
-  const annual=new Set(plans.filter(annualPlan).map(c=>c.name));
+  const annual=new Set(plans.filter(annualPlan).map(c=>c.name)),principalOf=loanPrincipal(allCats);
   // Settle each month under its own travel rule, including periods before a limit was removed.
   const candidates=allCats.filter(c=>c.kind==='out'&&travelPlan(c)&&(planAmount(c)||c.plan?.travelHistory));
   // 只排序候選清單。分類拖曳不能改變已結算的月份和年度保留額。
@@ -2893,7 +2912,7 @@ function budgetReport(list,allCats,y,m,cap,skipTrips){
     }
     return routes.get(month);
   },travel=routeAt(id);
-  const buckets=new Map(),empty=()=>({byCat:Object.create(null),byTag:Object.create(null),actual:0,annual:0,excluded:0,daily:0,tagged:0});
+  const buckets=new Map(),empty=()=>({byCat:Object.create(null),byTag:Object.create(null),byLoan:Object.create(null),actual:0,annual:0,excluded:0,daily:0,tagged:0,loan:0,annualLoan:0,fixed:0});
   const monthRows=[],recorded=new Set(),asOf=todayStr();
   for(const t of list){
     if(pendingQuick(t))continue;
@@ -2905,13 +2924,21 @@ function budgetReport(list,allCats,y,m,cap,skipTrips){
     if(t.kind!=='out'&&t.kind!=='xfer')continue;
     // 沿用收支的交易匯率、本人分攤比例、退款與轉帳手續費。每筆最多分給一個分類。
     const amount=t.kind==='out'?(Number(t.amt)||0)*rateOf(t)*(1-(Number(t.split)||0)/100):(Number(t.fee)||0)*rateOf(t);
-    if(!amount)continue;
+    const loan=exclude?'':principalOf(t),principal=loan?(Number(t.amt)||0)*rateOf(t):0;
+    if(!amount&&!principal)continue;
     const b=buckets.get(mId)||empty();buckets.set(mId,b);
+    // 每月只有一次的貸款還款和固定收支，月底估算時不能照天數放大。
+    const once=/^[lr]_/.test(String(t.id||''));
+    if(principal){
+      b.byCat[loan]=(b.byCat[loan]||0)+principal;b.byLoan[loan]=(b.byLoan[loan]||0)+principal;
+      if(annual.has(loan))b.annualLoan+=principal;else{b.daily+=principal;b.loan+=principal;b.fixed+=principal}
+      if(!amount)continue;
+    }
     b.actual+=amount;if(tagged)b.tagged+=amount;
     if(exclude){b.excluded+=amount;continue}
     const name=route?route.name:t.kind==='xfer'?'手續費':(t.cat||'其他');
     b.byCat[name]=(b.byCat[name]||0)+amount;if(route)b.byTag[name]=(b.byTag[name]||0)+amount;
-    if(route?route.period==='year':annual.has(name))b.annual+=amount;else b.daily+=amount;
+    if(route?route.period==='year':annual.has(name))b.annual+=amount;else{b.daily+=amount;if(once)b.fixed+=amount}
   }
   const months=Array.from({length:12},(_,i)=>buckets.get(start+i)||empty()),cur=months[m-1];
   const result=sums(monthRows),details=new Map();
@@ -2944,16 +2971,17 @@ function budgetReport(list,allCats,y,m,cap,skipTrips){
     yearCovered+=spent;
     details.set(name,{yearLimit,basic,yearUsed:spent,monthly,open,settledRate,limit:isAnnual?yearLimit:monthly+open,used:isAnnual?ytd:cur.byCat[name]||0,
       // 和「已花」同一段期間：年度項目是今年累計，每月項目是本月。
-      tagged:(isAnnual?months.slice(0,m):[cur]).reduce((a,b)=>a+(b.byTag[name]||0),0)});
+      tagged:(isAnnual?months.slice(0,m):[cur]).reduce((a,b)=>a+(b.byTag[name]||0),0),
+      loan:(isAnnual?months.slice(0,m):[cur]).reduce((a,b)=>a+(b.byLoan[name]||0),0),yearLoan:months.reduce((a,b)=>a+(b.byLoan[name]||0),0)});
   }
   // 有總預算就以總額為準。分類及帳戶只提供不同角度，不能重複加總。
   const dayBase=cap||base,annualBase=dayBase*12;
   carry=Math.round(carry*100)/100;
   yearCarry=Math.round(yearCarry*100)/100;
-  const annualActual=months.reduce((v,b)=>v+b.actual,0),excluded=months.reduce((v,b)=>v+b.excluded,0);
-  return {...result,byCat:cur.byCat,out:cur.daily,tripOut:cur.excluded,annualOut:cur.annual,actual:cur.actual,
+  const annualActual=months.reduce((v,b)=>v+b.actual,0),excluded=months.reduce((v,b)=>v+b.excluded,0),yearLoan=months.reduce((v,b)=>v+b.loan+b.annualLoan,0);
+  return {...result,byCat:cur.byCat,out:cur.daily,tripOut:cur.excluded,annualOut:cur.annual,actual:cur.actual,loanOut:cur.loan,annualLoan:cur.annualLoan,yearLoan,fixed:cur.fixed,
     base,dayBase,carry,monthRoll,yearRoll,limit:dayBase+carry,annualCap,annualBase,yearCarry,annualBasic:annualCap+annualBase,annualLimit:annualCap+annualBase+yearCarry,annualActual,excluded,
-    annualUsed:annualActual-excluded,yearCovered,monthCovered,details,months,travel:travel?.name||'',tagged:cur.tagged};
+    annualUsed:annualActual-excluded+yearLoan,yearCovered,monthCovered,details,months,travel:travel?.name||'',tagged:cur.tagged};
 }
 // 自動加總時採目前每月分類額度，累積只加到本月可用額度。
 const autoBudget=()=>prefGet('autoBudget',!budTotal())===true;
@@ -3020,7 +3048,9 @@ function budgetRow(c,s,year){
     }
   }
   if(c.name===s.travel&&!year&&d.tagged)desc.push('其中旅行標籤 '+money(d.tagged));
-  return `<div class="bd ${budgetClass(sp,b,rolling)}"><div class="h"><div class="plan-name"${year?` data-year-category="${esc(c.name)}"`:''}>${budgetName(c)}${tag?`<small class="plan-tag">${tag}</small>`:''}</div><button type="button" data-cb="${esc(c.name)}">${editCatBudget===c.name?'取消':editingSharedBudget(year)?'修改共用預算':'修改'}</button></div>
+  // 還款金額固定，付完就接近上限，不用警示色。超過預算照樣標示。
+  const loan=year?d.yearLoan:d.loan,mark=budgetClass(sp,b,rolling);if(loan)desc.push('其中貸款本金 '+money(loan));
+  return `<div class="bd ${loan&&mark==='warn'?'':mark}"><div class="h"><div class="plan-name"${year?` data-year-category="${esc(c.name)}"`:''}>${budgetName(c)}${tag?`<small class="plan-tag">${tag}</small>`:''}</div><button type="button" data-cb="${esc(c.name)}">${editCatBudget===c.name?'取消':editingSharedBudget(year)?'修改共用預算':'修改'}</button></div>
     ${budgetMeter(sp,b,leftLabel,rolling)}${desc.length?`<p class="plan-note">${desc.join(' · ')}</p>`:''}
     ${editCatBudget===c.name?categoryEditor(c):''}</div>`;
 }
@@ -3032,6 +3062,7 @@ function budgetHero(title,limitLabel,limit,spent,detail,roll=false){
     <div class="year-progress" aria-hidden="true"><i style="width:${budgetPercent(limit,spent)}%"></i></div>
     ${detail}</div>`;
 }
+const loanNote=v=>v?`<p class="plan-note">已花含貸款本金 ${money(v)}，這部分不算支出。</p>`:'';
 function monthlySummary(s){
   if(!s.limit)return '';
   const parts=`<div class="budget-parts"><span>每月基本預算<b class="num">${money(s.dayBase)}</b></span>
@@ -3039,7 +3070,7 @@ function monthlySummary(s){
   const outside=[s.annualOut?'年度項目 '+money(s.annualOut):'',s.tripOut?'旅行 '+money(s.tripOut):''].filter(Boolean);
   const note=outside.length?`<p class="plan-note">本月共花 ${money(s.actual)}，含${outside.join('、')}。</p>`:'';
   const future=ym()>todayStr().slice(0,7);
-  return budgetHero(future?'預估本月預算':'本月預算',future?'預估可用預算':'本月可用',s.limit,s.out,parts+note+
+  return budgetHero(future?'預估本月預算':'本月預算',future?'預估可用預算':'本月可用',s.limit,s.out,parts+note+loanNote(s.loanOut)+
     (future&&s.carry?'<p class="plan-note">累積金額依目前已入帳的支出估算。</p>':''),s.monthRoll);
 }
 let annualFormBook='';
@@ -3061,7 +3092,7 @@ function renderBudgetYear(s){
   const extra=s.annualUsed-s.yearCovered;
   const carryLabel=plans.some(c=>c.plan?.yearRoll?.from===Y&&c.plan.yearRoll.opening)?'保留額度':'上年保留';
   const rollLine=s.yearCarry?'<p class="plan-note">基本年度預算 '+money(s.annualBasic)+' ＋ '+carryLabel+' '+budgetMoney(s.yearCarry)+'</p>':'';
-  const detail=`${rollLine}<p class="plan-note">${breakdown}</p>${note?'<p class="plan-note">'+note+'</p>':''}`;
+  const detail=`${rollLine}<p class="plan-note">${breakdown}</p>${note?'<p class="plan-note">'+note+'</p>':''}${loanNote(s.yearLoan)}`;
   $('budgetAnnual').innerHTML=`${limit?budgetHero(Y>new Date().getFullYear()?'預估年度預算':'年度預算',s.yearCarry?'全年可用':'全年',limit,s.annualUsed,detail,s.yearRoll):
     '<div class="sec"><h2>年度預算</h2><p class="hint">可設定保險、旅遊等全年額度。每月預算會自動換算成年額。</p></div>'}
     ${hasF('budgetPlans')?'<details class="sec" id="newYearPlan"><summary>＋ 新增年度預算</summary><div id="newYearBody"></div></details>':''}
@@ -3424,8 +3455,8 @@ function render(){{const yr=showYear();$('prev').setAttribute('aria-label',yr?'�
     if(s.out<0)$('hOutL').textContent='本月淨退款';
     $('hOut').textContent=money(Math.abs(s.out));{const sb=budSums(),B=sb.limit,n=new Date(),cur=Y===n.getFullYear()&&M===n.getMonth()+1,el=$('hBud');
       if(!B){el.className='hbud';el.innerHTML='<span class="set">設定每月預算，看看還能花多少 ›</span>'}
-      else{const left=budgetLeft(B,sb.out,sb.monthRoll),fmt=v=>budgetMoney(v,sb.monthRoll),pc=budgetPercent(B,sb.out),d=dim(Y,M-1),proj=cur&&n.getDate()<d?Math.round(sb.out/n.getDate()*d):0;
-        el.className='hbud'+(left<0?' over':'');el.innerHTML=`<span class="bt"><span>${left>=0?'預算還剩 <b class="num">'+fmt(left)+'</b>':'已超出預算 <b class="num">'+fmt(-left)+'</b>'}</span><span class="num">${sb.out<0?'淨退款':'月預算已用'} ${fmt(Math.abs(sb.out))} / ${fmt(B)}</span></span><span class="bar"><i style="width:${pc}%"></i></span>${sb.annualOut?`<span class="bt" style="margin-top:5px"><span>另有 ${money(sb.annualOut)} 計入年度預算</span></span>`:''}${sb.carry?`<span class="bt" style="margin-top:5px"><span>含上月累積 ${budgetMoney(sb.carry)}</span></span>`:''}${sb.tripOut?`<span class="bt" style="margin-top:5px"><span>旅行 ${money(sb.tripOut)} 另外算，不在預算裡</span></span>`:''}${proj&&left>=0&&proj>B?`<span class="bt" style="margin-top:5px"><span>照這個速度，月底會花到 ${money(proj)}</span></span>`:''}`}}$('hIn').textContent=money(s.inc);$('hBal').textContent=money(s.inc-s.out);{const n=new Date(),cur=Y===n.getFullYear()&&M===n.getMonth()+1,fut=Y>n.getFullYear()||(Y===n.getFullYear()&&M>n.getMonth()+1);const days=cur?n.getDate():fut?1:dim(Y,M-1);$('hAvgTitle').textContent=s.out<0?'日均淨退款':'日均支出';$('hCnt').textContent=money(Math.abs(s.out)/days)}
+      else{const left=budgetLeft(B,sb.out,sb.monthRoll),fmt=v=>budgetMoney(v,sb.monthRoll),pc=budgetPercent(B,sb.out),d=dim(Y,M-1),proj=cur&&n.getDate()<d?Math.round(sb.fixed+(sb.out-sb.fixed)/n.getDate()*d):0;
+        el.className='hbud'+(left<0?' over':'');el.innerHTML=`<span class="bt"><span>${left>=0?'預算還剩 <b class="num">'+fmt(left)+'</b>':'已超出預算 <b class="num">'+fmt(-left)+'</b>'}</span><span class="num">${sb.out<0?'淨退款':'月預算已用'} ${fmt(Math.abs(sb.out))} / ${fmt(B)}</span></span><span class="bar"><i style="width:${pc}%"></i></span>${sb.loanOut?`<span class="bt" style="margin-top:5px"><span>已用含貸款本金 ${money(sb.loanOut)}</span></span>`:''}${sb.annualOut+sb.annualLoan?`<span class="bt" style="margin-top:5px"><span>另有 ${money(sb.annualOut+sb.annualLoan)} 計入年度預算</span></span>`:''}${sb.carry?`<span class="bt" style="margin-top:5px"><span>含上月累積 ${budgetMoney(sb.carry)}</span></span>`:''}${sb.tripOut?`<span class="bt" style="margin-top:5px"><span>旅行 ${money(sb.tripOut)} 另外算，不在預算裡</span></span>`:''}${proj&&left>=0&&proj>B?`<span class="bt" style="margin-top:5px"><span>照這個速度，月底會花到 ${money(proj)}</span></span>`:''}`}}$('hIn').textContent=money(s.inc);$('hBal').textContent=money(s.inc-s.out);{const n=new Date(),cur=Y===n.getFullYear()&&M===n.getMonth()+1,fut=Y>n.getFullYear()||(Y===n.getFullYear()&&M>n.getMonth()+1);const days=cur?n.getDate():fut?1:dim(Y,M-1);$('hAvgTitle').textContent=s.out<0?'日均淨退款':'日均支出';$('hCnt').textContent=money(Math.abs(s.out)/days)}
     plannedLine($('hPlanned'),mt.filter(t=>t.date>today));
     drawHomeRecent(mt,pend);
   }
@@ -5187,10 +5218,11 @@ function fxUI(){const cu=entryCur(),fx=cu!=='TWD';
   const tc=curOf($('fTo').value),cross=kind==='xfer'&&!!$('fTo').value&&!!$('fFrom').value&&tc!==cu;$('gToAmt').hidden=!cross;
   const pay=kind==='xfer'&&payFix&&payFix.card===$('fTo').value;
   $('payDetail').hidden=!(cross&&pay);
+  const loanCat=kind==='xfer'?loanPrincipal(cats)({kind,acc:$('fFrom').value,to:$('fTo').value}):'';
   const now=pay&&paymentCheck(payFix.card),changed=pay&&paymentChanged(payFix.check,now);
   $('transferHint').textContent=changed?paymentStatus(payFix.card,now)+'，請核對是否還要記這筆。':
     now?.planned?plannedText(payFix.card,now)+(now.planned>=now.due?'。請確認是否還要另記。':'。已帶入其餘應繳金額。'):
-    pay?(!$('fFrom').value?'請重新選擇扣款帳戶。':'')+'請先向銀行繳款。這裡只記轉帳，只有手續費算支出。':'轉帳本金不算支出，手續費算轉出帳戶的支出。';
+    pay?(!$('fFrom').value?'請重新選擇扣款帳戶。':'')+'請先向銀行繳款。這裡只記轉帳，只有手續費算支出。':loanCat?'貸款本金不算支出，會算進「'+loanCat+'」的預算。':'轉帳本金不算支出，手續費算轉出帳戶的支出。';
   if(cross){$('fToAmtL').textContent=(pay?'卡片入帳':'轉入金額')+'（'+tc+'）';
     const a=numv($('fAmt').value),rf=cu==='TWD'?1:numv($('fRate').value)||rates[cu]||0,rt=tc==='TWD'?1:rates[tc]||0;
     if(!toAmtTouched)$('fToAmt').value=a>0&&rf&&rt?String(+(a*rf/rt).toFixed(2)):'';
