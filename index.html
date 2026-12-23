@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v108">
+<meta name="build" content="ledger-v108.1">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -4046,12 +4046,15 @@ function drawStock(){if(!st)return;const man=st.mode==='manual';
   note.textContent=[settle&&settle.date!==dd?'交割更正沿用原日期 '+settle.date+'。':'',warning?'拆分和買入會各扣一次「'+split.acc+'」，合計 '+fxAmt(-2*split.amt,split.cur)+'。若只是在拆出既有股票，請取消交割。':''].join('');
   note.hidden=conflict||!note.textContent;
   const on=[];if(($('stDate').value||stToday())!==stToday())on.push('盤點日 '+$('stDate').value.slice(5).replace('-','/'));if($('stSet').checked)on.push('調整交割帳戶');
-  $('stMoreS').innerHTML=on.length?'更多：'+on.map(x=>'<b>'+esc(x)+'</b>').join('、'):'更多：盤點日、交割帳戶、停止追蹤';
+  // WebKit cancels the pending click if a quote refresh replaces its text node.
+  const moreLabel=on.length?'更多：'+on.map(x=>'<b>'+esc(x)+'</b>').join('、'):'更多：盤點日、交割帳戶、停止追蹤';
+  if($('stMoreS').innerHTML!==moreLabel)$('stMoreS').innerHTML=moreLabel;
   const wait=stSwitchWaiting();
   $('stSave').disabled=wait||conflict;
   const setAmt=$('stSet').checked?parseAmt(setInput.value):0;
   const setLabel=setAmt>0?' · '+(st.dir==='buy'?'買入扣 ':'賣出收 ')+fxAmt(setAmt,setCur):'';
-  $('stSave').textContent=conflict?'請先確認'+which+'帳戶':wait?'試算中…':(st.confirm===1?'確認儲存':man?'更新市值':'儲存持股')+setLabel;
+  const saveLabel=conflict?'請先確認'+which+'帳戶':wait?'試算中…':(st.confirm===1?'確認儲存':man?'更新市值':'儲存持股')+setLabel;
+  if($('stSave').textContent!==saveLabel)$('stSave').textContent=saveLabel;
   if(typeof drawHold==='function'&&!man)drawHold()}
 $('stAmt').addEventListener('input',()=>{$('stErr').hidden=true;if(st)st.manualEdited=st.touched=true;const i=$('stAmt'),c=amtCur(i.value);
   // 貼上「NT$ 128,500」：符號和欄位的幣別一樣就拿掉，只留一個
