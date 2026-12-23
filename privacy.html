@@ -37,7 +37,7 @@ h2{font-size:19px;margin:24px 0 8px}ul{padding-left:20px}li{margin:4px 0}</style
 <main>
 <nav class="topbar"><a href="./" id="backApp">‹ 回到 Maneki Neko</a><a href="./" class="x" aria-label="關閉" id="closeApp">✕</a></nav>
 <script>(function(){function go(e){e.preventDefault();var r=document.referrer;if(r&&r.indexOf(location.origin)===0&&history.length>1)history.back();else location.href='./'}document.getElementById('backApp').onclick=go;document.getElementById('closeApp').onclick=go})()</script>
-<header><img src="icons/icon-192.png" alt=""><div><h1>隱私權政策</h1><div class="note">Privacy Policy · 最後更新 2026-12-17（第 6 版）</div></div></header>
+<header><img src="icons/icon-192.png" alt=""><div><h1>隱私權政策</h1><div class="note">Privacy Policy · 最後更新 2026-12-23（第 7 版）</div></div></header>
 <p class="lead">「Maneki Neko」是一個記帳 App。你的記帳資料存在<b>你自己的 Google 雲端硬碟</b>裡的一份 Google 試算表，不存在我們的伺服器。</p>
 <h2>我們會用到哪些資料</h2>
 <ul>
@@ -52,6 +52,7 @@ h2{font-size:19px;margin:24px 0 8px}ul{padding-left:20px}li{margin:4px 0}</style
 <ul>
 <li>Google 帳戶 ID、電子郵件、<b>加密過的</b> Google 授權憑證、記帳表的檔案 ID。</li>
 <li>App 設定：是否開啟每月備份和上次備份日期、每月總預算、「預算不計有標籤的支出」。</li>
+<li>在台北以外的時區開啟 App 時：手機的時區名稱，以及手機是否用「$」表示美元。只用來決定自動記帳的日期和幣別，不含你的位置；回到台北時區開啟 App 後就刪除，最久保留 60 天。</li>
 <li>自動記帳：網址用的隨機代碼；學到的「卡片 → 帳戶」對照（Apple Pay 的卡片名稱或卡號末四碼，對到你的帳戶名稱；不含完整卡號）；最近 100 筆自動記帳通知裡的交易序號（用來分辨是不是同一筆）。</li>
 <li>共享旅行：見下一段。</li>
 <li>伺服器會快取台股開盤價與收盤價、美股每日收盤價和美元匯率，供使用者共同查價。這些公開報價不包含個人持股。</li>
@@ -77,7 +78,7 @@ h2{font-size:19px;margin:24px 0 8px}ul{padding-left:20px}li{margin:4px 0}</style
 </ul>
 <h2>Google API 使用聲明</h2>
 <p>「Maneki Neko」使用 Google API 取得的資料，其使用與傳輸均遵守 <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>，包括其中的 Limited Use 規定。</p>
-<p lang="en" class="note">Maneki Neko's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. Your ledger lives in a spreadsheet in your own Google Drive. The app requests only the drive.file scope, so it can access only files it creates or that you pick. Our sign-in server stores only: your Google account ID, email address, an encrypted OAuth token and your spreadsheet ID; app settings (backup on/off and last backup date, monthly budget, whether tagged spending is left out of budgets); for auto-recording, a random URL code, the card-to-account matches it has learned (card name or last four digits, never the full number) and transaction numbers from your last 100 auto-recorded notifications; and, for shared trips, the member list (names, Google account IDs, emails), the invite code, IDs of splits waiting to be sent or deleted after a pause, and old view permissions still to be removed. Ledger entries pass through the server only while a request is handled and are not kept. "Delete my sign-in data" in Settings deletes this server data and revokes the app's Google access. Removing the app at myaccount.google.com/permissions only revokes access; it does not delete the server data. Neither deletes your spreadsheet or backups.</p>
+<p lang="en" class="note">Maneki Neko's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. Your ledger lives in a spreadsheet in your own Google Drive. The app requests only the drive.file scope, so it can access only files it creates or that you pick. Our sign-in server stores only: your Google account ID, email address, an encrypted OAuth token and your spreadsheet ID; app settings (backup on/off and last backup date, monthly budget, whether tagged spending is left out of budgets); when you open the app outside the Taipei time zone, your phone's time zone name and whether it writes US dollars as “$” (used only to date and convert auto-recorded spending, deleted once you open the app back in the Taipei time zone, kept 60 days at most); for auto-recording, a random URL code, the card-to-account matches it has learned (card name or last four digits, never the full number) and transaction numbers from your last 100 auto-recorded notifications; and, for shared trips, the member list (names, Google account IDs, emails), the invite code, IDs of splits waiting to be sent or deleted after a pause, and old view permissions still to be removed. Ledger entries pass through the server only while a request is handled and are not kept. "Delete my sign-in data" in Settings deletes this server data and revokes the app's Google access. Removing the app at myaccount.google.com/permissions only revokes access; it does not delete the server data. Neither deletes your spreadsheet or backups.</p>
 <h2>聯絡我們</h2>
 <p id="contact">對隱私權有疑問，請寫信到 <a id="mail" href="#"></a>。</p>
 </main>
