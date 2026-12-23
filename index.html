@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v108.1">
+<meta name="build" content="ledger-v109">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -1469,6 +1469,9 @@ function applyOps(base,ops){const sk=JSON.parse(JSON.stringify(base.stock||STOCK
   for(const o of ops){
     if(o.op==='upsert'){
       // 已有同日對應項目，先不把待核對的第二筆列入餘額或統計。
+      if(o.loanFor||o.manualEntry){
+        if(Array.from(m.values()).some(t=>o.loanFor?sameLoanPart(o.tx,t):sameLoanPart(t,o.tx)))continue
+      }
       if(o.ruleTick||o.manualEntry){
         const generated=!!o.ruleTick;
         if(Array.from(m.values()).some(t=>matchesRecurringEntry(t,o.tx,generated)))continue
@@ -1631,7 +1634,7 @@ async function sendBatch(body,checkId,origin={...cfg}){
       const linked=sent.filter(x=>x.linkTx===id);
       list.push({oid:op.oid,tx:op.tx||op.baseTx||{id},msg:r.message||'原帳戶已改名、移除或變更幣別。',
         ...(r.code==='pay_conflict'?{compare:true,payment:true}:{}),
-        ...(r.ruleMatch?{ruleMatch:r.ruleMatch}:{}),
+        ...(r.ruleMatch?{ruleMatch:r.ruleMatch,loanMatch:!!r.loanMatch}:{}),
         ...(r.code==='tx_conflict'?{compare:true,before:op.baseTx,remove:op.op==='delete'}:{}),...(linked.length?{linked}:{})});
     }
     LS.set(bookKey('txConflicts'),list);
@@ -1716,6 +1719,16 @@ function sync(manual=false){if(!cfg||(cfg.g&&!cfg.sheet))return Promise.resolve(
 async function sheetMoved(){const old=cfg.sheet;try{const me=await api({action:'me'});const n=acctStash(cfg.email,old,['outbox','cache','budget','pref.noTrips','pref.autoBudget','pref.accBudget','prefPend'])+pending().length;closeBookEditors();
   Object.assign(cfg,{sheet:me.sheet,sheetUrl:me.sheetUrl,quick:me.quick});LS.set('cfg',cfg);acctRestore(cfg.email,cfg.sheet);server=readCache();outbox=readyPending();rebuild();
   if(n)toast('這個帳號換了一份記帳表。原本那份還有 '+n+' 筆待上傳，先收著，切回那份就會補傳')}catch(e){}}
+// 配對同一天同筆本金或利息，保留手記的備註、手續費與編號。不同貸款的利息不能只比金額。
+function sameLoanPart(auto,other){
+  const part=/^l_(.+)_\d{6}_([pi])$/.exec(auto.id);
+  if(!part||/^l_.+_\d{6}_[pi]$|^settle_/.test(other.id)||other.review||
+     auto.date!==other.date||auto.kind!==other.kind||auto.acc!==other.acc||
+     Number(auto.amt)!==Number(other.amt)||(auto.cur||'TWD')!=='TWD'||(other.cur||'TWD')!=='TWD')return false;
+  if(part[2]==='p')return auto.kind==='xfer'&&auto.to===other.to&&(!other.toAmt||Number(other.toAmt)===Number(auto.amt));
+  const note=(other.note||'').trim();
+  return auto.kind==='out'&&!Number(other.split)&&(note===part[1]+' 利息'||other.cat==='利息'&&(!note||note===part[1]))
+}
 // 手記與自動入帳同日撞單才需核對。不同規則、兩筆手記仍可獨立存在。
 function matchesRecurringEntry(t,x,generated){
   return t.id!==x.id&&!/^settle_/.test(t.id)&&/^r_.+_\d{6}$/.test(t.id)!==generated&&
@@ -1750,13 +1763,21 @@ function genLoans(){if(!F('repeat'))return;const now=new Date(),today=ymd(now),o
     let [y,m]=(/^\d{4}-\d{2}$/.test(a.loanDone||'')?a.loanDone:ymd(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7)).split('-').map(Number);let last=a.loanDone||'',extra=0;
     for(let k=0;k<24;k++){m++;if(m>12){m=1;y++}const day=Math.min(a.dueDay,dim(y,m-1)),d=y+'-'+pad(m)+'-'+pad(day);if(d>today)break;last=y+'-'+pad(m);
       const idp='l_'+a.name+'_'+y+pad(m)+'_p',idi='l_'+a.name+'_'+y+pad(m)+'_i';if(have.has(idp)||have.has(idi))continue;
-      const owed=-((balances(ymd(new Date(y,m-1,day-1)))[a.name]||0)+extra);if(!(owed>0))break;const sp=loanSplit(owed,a);extra+=sp.p;const ts=Date.now()+k*2;
+      const owed=-((balances(ymd(new Date(y,m-1,day-1)))[a.name]||0)+extra);if(!(owed>0))break;const sp=loanSplit(owed,a);const ts=Date.now()+k*2;
       if(sp.p>0)ops.push({op:'upsert',loanFor:a.name,tx:{id:idp,kind:'xfer',date:d,amt:sp.p,cat:'轉帳',acc:a.payFrom,to:a.name,fee:0,note:a.name+' 本金',ts,cur:'TWD',rate:1}});
+      // balances() already includes a pre-entered principal in every later month.
+      if(sp.p>0&&!tx.some(t=>sameLoanPart(ops.at(-1).tx,t)))extra+=sp.p;
       if(sp.i>0)ops.push({op:'upsert',loanFor:a.name,tx:{id:idi,kind:'out',date:d,amt:sp.i,cat:icat,acc:a.payFrom,to:'',fee:0,note:a.name+' 利息',ts:ts+1,cur:'TWD',rate:1}})}
     // 本金、利息和進度屬於同一次試算。另一台修改設定時，整組以新帳本重新計算。
     if(last&&last!==a.loanDone)ops.push({op:'account',name:a.name,loanDone:last,
       loanTick:{loanDone:a.loanDone||'',rate:a.rate,loanPay:a.loanPay,dueDay:a.dueDay,payFrom:a.payFrom}})}
-  if(ops.length&&addOps(ops).length){const n=ops.filter(o=>o.op==='upsert'&&o.tx.kind==='xfer').length;if(n)toast('已自動記下 '+n+' 期貸款還款')}}
+  // Legacy Apps Script cannot return a review item. Leave existing entries intact.
+  if(!cfg.g)for(let i=ops.length-1;i>=0;i--){
+    if(ops[i].loanFor&&tx.some(t=>sameLoanPart(ops[i].tx,t))){
+      ops.splice(i,1);toast('已有相同貸款還款，這次不重複記入。')
+    }
+  }
+  if(ops.length&&addOps(ops).length){const n=ops.filter(o=>o.op==='upsert'&&o.tx.kind==='xfer'&&tx.some(t=>t.id===o.tx.id)).length;if(n)toast('已自動記下 '+n+' 期貸款還款')}}
 // 「已記到」是自動記帳的起算基準，不能當作銀行已扣款的證明。
 function loanStart(inf,day){
   const now=new Date(),y=now.getFullYear(),m=now.getMonth(),period=ymd(now).slice(0,7);
@@ -1974,7 +1995,7 @@ function status(){
   if(g){note(needLogin?'Google 登入已過期，請到設定重新登入。':'');return}
   $('syncInfo').textContent=!cfg?'尚未登入':cfg.g&&!cfg.sheet?'還沒選記帳表':syncing&&!server.at?'正在讀取帳本…':syncing?'同步中…':lastErr?'上次同步沒有完成：'+lastErr+(outbox.length?`。已存手機，還有 ${outbox.length} 筆等待上傳`:''):outbox.length?`已存手機，還有 ${outbox.length} 筆等待上傳`:count?'有未同步的紀錄，請確認變更':'已同步'+(t?`（${t.getMonth()+1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}）`:'');
   if(!needLogin&&activeBook()&&!holdRename()&&count&&txConflicts()[0].ruleMatch){
-    note('有一筆和固定收支相同。');
+    note(txConflicts()[0].loanMatch?'有一筆和貸款還款相同。':'有一筆和固定收支相同。');
     const review=document.createElement('button');
     review.type='button';review.className='lnk';review.textContent='核對紀錄';review.onclick=reviewTxConflict;
     $('note').appendChild(review);return
@@ -4004,7 +4025,7 @@ function stConfirm(html){
 }
 function drawStock(){if(!st)return;const man=st.mode==='manual';
   // 切換時試算可能還在路上。只更新系統帶入的值，使用者開始輸入後就保留原文。
-  if(man&&st.autoTotal&&!st.touched&&stOriginalHold()){
+  if(man&&st.autoTotal&&!st.manualEdited&&stOriginalHold()){
     const c=stOriginalValue();
     if(c.st==='hold'&&$('stAmt').value!==fmtIn(c.twd))$('stAmt').value=fmtIn(c.twd)
   }
@@ -4302,20 +4323,38 @@ function stHoldTotal(){const sv=svNow();if(sv)return {twd:sv.status==='完整'?N
   const r=x.mk==='US'?stUsd():1;if(!(r>0)){miss.push('美元匯率');continue}
   const v=stMul(sh,pr.p,r);if(!Number.isFinite(v)){miss.push(x.code);continue}twd+=v}
   return {twd:miss.length?NaN:Math.round(twd*100)/100,miss:[...new Set(miss)],est:true}}
-function drawHold(){const ae=document.activeElement,fk=ae&&$('stList').contains(ae)?(ae.dataset.sh!==undefined?`[data-sh="${ae.dataset.sh}"]`:ae.dataset.mp!==undefined?`[data-mp="${ae.dataset.mp}"]`:''):'',fp=fk?[ae.selectionStart,ae.selectionEnd]:null;
+function drawHold(){
   const L=st.hold||[],dw=x=>`$${Number(x).toLocaleString('en-US',{maximumFractionDigits:2})}`;
   const m=st.meta||server?.quotes||{},hasUS=holdsUS(L),known=svNow(),waiting=st.loading||(!known&&stVT);
   const rowPrices=new Map(L.map(x=>[x,hPrice(x,known)]));
   const fetching=x=>waiting&&(x.mk!=='US'||m.usOn);
-  $('stList').innerHTML=L.map((x,i)=>{const pr=rowPrices.get(x),sh=cleanSh(x.shares),bad=sh!==''&&!shOk(x.mk,sh)&&Number(sh)!==0,zero=sh!==''&&Number(sh)===0;
+  // 報價回來時保留按鈕與輸入欄，避免取消 WebKit 尚未完成的點按或打斷輸入。
+  const list=$('stList'),key=JSON.stringify([L.map(x=>[x.id,x.code,x.name,x.mk]),!L.length&&st.restore?.map(x=>x.code)]);
+  if(st.listKey!==key){
+    st.listKey=key;
+    list.innerHTML=L.map((x,i)=>`<div class="hrow" data-i="${i}"><div class="hn"><span><b>${esc(x.code)}</b> ${esc(x.name)} <small>${MKN[x.mk]||''}${x.mk==='US'?' · 美元':''}</small></span><button type="button" class="lnk hrm" data-rm="${i}" aria-label="移除 ${esc(x.code)}">移除</button></div>
+      <div class="hv"><input class="fld num hsh" data-sh="${i}" inputmode="${x.mk==='US'?'decimal':'numeric'}" placeholder="股數" aria-label="${esc(x.code)} 股數"><span>股</span><span class="unit-price"></span><b class="num"></b></div>
+      <div class="hold-errors"></div></div>`).join('')+(st.restore&&!L.length?`<button type="button" class="lnk" id="stRestore" style="margin-top:6px">恢復上次的 ${st.restore.length} 檔持股（${esc(st.restore.slice(0,3).map(x=>x.code).join('、'))}${st.restore.length>3?'…':''}）</button>`:'');
+  }
+  if(L.length)while(list.childElementCount>L.length)list.lastElementChild.remove();
+  L.forEach((x,i)=>{
+    const row=list.children[i],input=row.querySelector('[data-sh]'),unit=row.querySelector('.unit-price');
+    if(input.value!==x.shares)input.value=x.shares;
+    input.style.setProperty('--chars',String(input.value.length+1));
+    const pr=rowPrices.get(x),sh=cleanSh(x.shares),bad=sh!==''&&!shOk(x.mk,sh)&&Number(sh)!==0,zero=sh!==''&&Number(sh)===0;
     const val=pr&&shOk(x.mk,sh)?stMul(sh,pr.p):NaN;
     const needUsd=x.mk==='US'&&pr&&(known?(known.miss||[]).includes('美元匯率'):!(stUsd()>0));
-    return `<div class="hrow" data-i="${i}"><div class="hn"><span><b>${esc(x.code)}</b> ${esc(x.name)} <small>${MKN[x.mk]||''}${x.mk==='US'?' · 美元':''}</small></span><button type="button" class="lnk hrm" data-rm="${i}" aria-label="移除 ${esc(x.code)}">移除</button></div>
-    <div class="hv"><input class="fld num hsh" style="--chars:${String(x.shares).length+1}" data-sh="${i}" inputmode="${x.mk==='US'?'decimal':'numeric'}" value="${esc(x.shares)}" placeholder="股數" aria-label="${esc(x.code)} 股數"><span>股</span>${pr?`<span>× ${esc(String(+(+pr.p).toFixed(6)))}<br><small>${esc(pr.src)}</small></span>`:''}<b class="num">${sh===''?'<span class="miss">請填股數</span>':zero?'':!pr?`<span class="miss">${fetching(x)?'查價中…':x.mk==='US'&&!m.usOn?'待填美元單價':'待補價格'}</span>`:isNaN(val)?'—':x.mk==='US'?'US'+dw(val)+(needUsd?'<br><small class="miss">缺美元匯率</small>':''):money(val)}</b></div>
-    ${bad?`<p class="sterr">${sh==='x'?'股數格式不對（千分位要像 1,200）':x.mk==='US'?'美股股數最多 6 位小數':'台股股數要整數'}</p>`:''}
-    ${zero?`<p class="sterr">股數是 0。賣光了就按右上「移除」</p>`:''}${x.mpRaw&&!mpOk(x.mpRaw)?`<p class="sterr">手動價格式不對（千分位要像 1,200）</p>`:''}
-    ${x.mp||x.mpRaw!=null||fk===`[data-mp="${i}"]`||(!pr&&!fetching(x))?`<div class="hmp"><label for="mp${i}">手動價${x.mk==='US'?'（美元）':''}</label> <input class="fld num" id="mp${i}" data-mp="${i}" inputmode="decimal" value="${esc(x.mpRaw??x.mp)}" placeholder="${x.mk==='US'?'美元':'台幣'}"></div>`:''}
-    </div>`}).join('')+(st.restore&&!L.length?`<button type="button" class="lnk" id="stRestore" style="margin-top:6px">恢復上次的 ${st.restore.length} 檔持股（${esc(st.restore.slice(0,3).map(x=>x.code).join('、'))}${st.restore.length>3?'…':''}）</button>`:'');
+    unit.hidden=!pr;unit.innerHTML=pr?`× ${esc(String(+(+pr.p).toFixed(6)))}<br><small>${esc(pr.src)}</small>`:'';
+    row.querySelector('.hv b').innerHTML=sh===''?'<span class="miss">請填股數</span>':zero?'':!pr?`<span class="miss">${fetching(x)?'查價中…':x.mk==='US'&&!m.usOn?'待填美元單價':'待補價格'}</span>`:isNaN(val)?'—':x.mk==='US'?'US'+dw(val)+(needUsd?'<br><small class="miss">缺美元匯率</small>':''):money(val);
+    row.querySelector('.hold-errors').innerHTML=`${bad?`<p class="sterr">${sh==='x'?'股數格式不對（千分位要像 1,200）':x.mk==='US'?'美股股數最多 6 位小數':'台股股數要整數'}</p>`:''}
+    ${zero?`<p class="sterr">股數是 0。賣光了就按右上「移除」</p>`:''}${x.mpRaw&&!mpOk(x.mpRaw)?`<p class="sterr">手動價格式不對（千分位要像 1,200，最多 6 位小數）</p>`:''}`;
+    const mp=row.querySelector('[data-mp]');
+    if(x.mp||x.mpRaw!=null||mp&&document.activeElement===mp||(!pr&&!fetching(x))){
+      if(!mp)row.insertAdjacentHTML('beforeend',`<div class="hmp"><label for="mp${i}">手動價${x.mk==='US'?'（美元）':''}</label> <input class="fld num" id="mp${i}" data-mp="${i}" inputmode="decimal" placeholder="${x.mk==='US'?'美元':'台幣'}"></div>`);
+      const field=mp||row.querySelector('[data-mp]'),value=x.mpRaw??x.mp??'';
+      if(field.value!==value)field.value=value;
+    }else mp?.closest('.hmp').remove();
+  });
   const t=stHoldTotal();
   // 缺的是什麼分開講：股數、某一檔的價格、美元匯率
   const noSh=L.filter(x=>!shOk(x.mk,cleanSh(x.shares))).map(x=>x.code),noFx=t.miss.includes('美元匯率'),noPx=t.miss.filter(c=>c!=='美元匯率'&&!noSh.includes(c));
@@ -4358,14 +4397,22 @@ function drawHold(){const ae=document.activeElement,fk=ae&&$('stList').contains(
   const notice=known?.usNotice||known?.meta?.usNotice||m.usNotice||'';
   const linkNotice=usExpired(m,notice)||(m.usSource==='DoltHub'&&/授權|連結/.test(notice));
   const msg=!hasUS?'':linkNotice?'美股行情暫時無法更新。':notice;
-  const expanded=$('stMetaD')?.open;
-  $('stQuoteInfo').innerHTML=L.length?
-    (st.qErr?'行情暫時讀不到，可稍後重試。':`<details id="stMetaD"${expanded?' open':''}><summary>${esc(prices.join(' · '))} ›</summary><ul>${lines.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></details>`)+
-    (msg?'<span>'+esc(msg)+'</span> ':'')+
-    '<button type="button" class="lnk" id="stRef"'+(st.loading||st.refreshing?' disabled':'')+'>'+(st.refreshing?'更新中…':st.qErr?'重試':'重新讀取')+'</button>':'';
+  const info=$('stQuoteInfo');
+  if(!L.length)info.replaceChildren();
+  else{
+    if(!$('stRef'))info.innerHTML='<details id="stMetaD"><summary>行情</summary><ul></ul></details><span></span><button type="button" class="lnk" id="stRef">重新讀取</button>';
+    const details=$('stMetaD'),refresh=$('stRef'),summary=details.querySelector('summary').firstChild;
+    details.hidden=!!st.qErr;
+    const label=prices.join(' · ')+' ›';
+    if(summary.data!==label)summary.data=label;
+    details.querySelector('ul').innerHTML=lines.map(x=>'<li>'+esc(x)+'</li>').join('');
+    details.nextElementSibling.textContent=(st.qErr?'行情暫時讀不到，可稍後重試。':'')+(msg?msg+' ':'');
+    refresh.disabled=!!(st.loading||st.refreshing);
+    const action=st.refreshing?'更新中…':st.qErr?'重試':'重新讀取';
+    if(refresh.firstChild.data!==action)refresh.firstChild.data=action;
+  }
   drawStockCredit();
-  // 重畫後游標留在原本的格子（行情回來時不會打斷輸入）
-  if(fk){const n=$('stList').querySelector(fk);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(...fp)}catch(_){}}}}
+}
 // 搜尋與持股共用一處來源。清除搜尋或移除最後一檔時，另一邊的報價仍保有出處。
 function drawStockCredit(){
   const visible=st&&(holdsUS(st.hold)||st.found?.some(x=>x.mk==='US'&&x.price));
@@ -4514,7 +4561,7 @@ function stAdd(id){
   $('stList').querySelector(`[data-sh="${st.hold.length-1}"]`)?.focus()}
 function stMode(mode){if(!st||st.mode===mode)return;stClearSearch();st.mode=mode;st.confirm=0;$('stSwitch').hidden=true;if(mode==='hold'&&!st.hold)stHoldInit();
   // 切回填總市值：帶入最近一筆完整的台幣總額（停止追蹤的不帶）
-  st.autoTotal=mode==='manual'&&!st.touched&&stOriginalHold();
+  st.autoTotal=mode==='manual'&&!st.manualEdited&&stOriginalHold();
   if(mode==='manual'&&!st.manualEdited&&(!$('stAmt').value.trim()||st.autoTotal)){
     const c=stOriginalValue(),past=($('stDate').value||stToday())<stToday();
     if(c.st==='manual'||c.st==='hold'&&(!past||stk.daily)||c.st==='stale'&&!past){st.cur='TWD';$('stAmt').value=fmtIn(c.twd)}}
@@ -5364,7 +5411,7 @@ function compareTxChanges(item){
   const recurring=!!item.ruleMatch,matched=recurring&&tx.find(t=>t.id===item.ruleMatch);
   $('txMineLabel').textContent=recurring?'尚未計入的這筆':'我的變更';
   if(recurring)$('txWhy').textContent=current?'這期已記入，請核對目前的紀錄。':
-    matched?'這是同一筆固定收支嗎？目前只算一筆。':'原本相同的紀錄已移除，這筆還沒記入。';
+    matched?(item.loanMatch?'這是同一筆貸款還款嗎？目前只算一筆。':'這是同一筆固定收支嗎？目前只算一筆。'):'原本相同的紀錄已移除，這筆還沒記入。';
   $('txCurrent').textContent=pay?paymentStatus(proposed.to,card):describe(current||matched);
   $('txKeep').textContent=pay?'不再記帳':recurring&&!current?matched?'同一筆':'略過':'保留目前';
   $('txApply').textContent=pay||recurring?'另記一筆':'用我的變更';
@@ -5383,6 +5430,7 @@ function compareTxChanges(item){
     if(JSON.stringify(latest)!==JSON.stringify(current)){compareTxChanges(item);return}
     if(useMine&&(proposed||current)){
       const op=proposed?{op:'upsert',tx:proposed,baseTx:current}:{op:'delete',id:current.id,baseTx:current};
+      if(item.loanMatch)op.loanConfirmed=true;
       if(pay){
         if(!card||paymentChanged(card,paymentCheck(proposed.to))){compareTxChanges(item);return}
         op.payCheck={...card,confirmed:true}
@@ -5840,7 +5888,7 @@ function delTx(id,old=tx.find(x=>x.id===id),scope=''){if(!old)return;
   const stop=scope==='stop'&&rule,paused=stop?{...rule,paused:true}:null;
   if(stop)changes.push({op:'rule',rule:paused,baseRule:rule});
   if(!addOps(changes).length){toast('無法儲存刪除操作。');return}
-  toast('已刪除「'+(old.kind==='xfer'?'轉帳':old.cat)+' '+fxAmt(Math.abs(old.amt),old.cur||'TWD')+'」'+(lk?'，#'+lk.tag+' 分帳裡的也刪了':'')+(stop?'，已停止後續記帳':scope==='one'?'，下期照常記帳':''),'復原',()=>{addOps([{op:'upsert',tx:old,...(cfg?.g?{baseTx:null}:{})},...(lk?[{op:'split',linkTx:id,s:lk,...(undoCode?{restore:undoCode}:{})}]:[]),...(stop?[{op:'rule',rule,baseRule:paused,sourceTx:id}]:[])])})}
+  toast('已刪除「'+(old.kind==='xfer'?'轉帳':old.cat)+' '+fxAmt(Math.abs(old.amt),old.cur||'TWD')+'」'+(lk?'，#'+lk.tag+' 分帳裡的也刪了':'')+(stop?'，已停止後續記帳':scope==='one'?'，下期照常記帳':''),'復原',()=>{addOps([{op:'upsert',tx:old,...(cfg?.g?{baseTx:null}:{})},...(lk?[{op:'split',linkTx:id,s:lk,...(lk.trip?{trip:lk.trip}:{}),...(undoCode?{restore:undoCode}:{})}]:[]),...(stop?[{op:'rule',rule,baseRule:paused,sourceTx:id}]:[])])})}
 $('del').onclick=()=>{const id=editId,old=editBaseTx;closeSheet();delTx(id,old)};
 
 // settings
