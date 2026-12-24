@@ -49,13 +49,13 @@ h2{font-size:19px;margin:26px 0 10px}code{font:13px ui-monospace,Menlo,monospace
 「目標對象」：選「外部」。<br>
 「資料存取權」：新增範圍 <code>openid</code>、<code>.../auth/userinfo.email</code>、<code>.../auth/drive.file</code>。這三個都是非敏感範圍，不需要送 Google 審查安全性。</p></li>
 <li><b>建立 OAuth 用戶端</b><p>「用戶端 › 建立用戶端」，類型選「網頁應用程式」。<br>已授權的 JavaScript 來源：<code>https://你的網域</code><br>已授權的重新導向 URI：<code>https://你的網域/auth.html</code><br>建立後會看到<b>用戶端 ID</b>（公開）和<b>用戶端密鑰</b>（秘密，下一段貼到 Cloudflare）。</p></li>
-<li><b>建立 API 金鑰（給「從雲端硬碟選」用）</b><p>「API 和服務 › 憑證 › 建立憑證 › API 金鑰」。編輯它：應用程式限制選「網站」，填 <code>https://你的網域/*</code>；API 限制只勾 <b>Google Picker API</b>。</p></li>
+<li><b>建立 API 金鑰（給「連接已有的帳本」用）</b><p>「API 和服務 › 憑證 › 建立憑證 › API 金鑰」。編輯它：應用程式限制選「網站」，填 <code>https://你的網域/*</code>；API 限制只勾 <b>Google Picker API</b>。</p></li>
 <li><b>發布</b><p>「目標對象」按「發布應用程式」，從「測試」改成「正式版」。測試模式下只有你加進測試使用者名單的人能登入。若要在登入畫面顯示 App 名稱和標誌，到「驗證中心」申請品牌驗證（需要在 Google Search Console 驗證你的網域）。</p></li>
 </ol>
 
 <h2>二、Cloudflare（登入伺服器，免費方案就夠）</h2>
 <ol>
-<li><b>建立 Worker</b><p>註冊並登入 <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>，到「Workers 和 Pages › 建立 › Worker」，名稱例如 <code>money-api</code>，部署後按「編輯程式碼」，把 <a href="worker/worker.js" target="_blank">worker.js</a> 的內容整份貼上，按「部署」。記下網址，例如 <code>https://money-api.你的帳號.workers.dev</code>。</p></li>
+<li><b>建立 Worker</b><p>註冊並登入 <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>，到「Workers 和 Pages › 建立 › Worker」，名稱例如 <code>money-api</code>，部署後按「編輯程式碼」，把專案裡 <code>worker/worker.js</code> 的內容整份貼上，按「部署」。記下網址，例如 <code>https://money-api.你的帳號.workers.dev</code>。</p></li>
 <li><b>建立 KV 儲存空間</b><p>「儲存空間和資料庫 › KV › 建立命名空間」，名稱例如 <code>ledger</code>。回到 Worker 的「設定 › 繫結 › 新增 › KV 命名空間」，變數名稱填 <b>LEDGER</b>，選剛剛的命名空間。</p></li>
 <li><b>設定變數</b><p>Worker 的「設定 › 變數和秘密」新增：</p>
 <table>

@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v119">
+<meta name="build" content="ledger-v120">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -146,13 +146,14 @@ if(curTheme==='milk')curTheme='neko';if(!THEMES[curTheme])curTheme='muji';applyT
 .gear{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
 .gear svg{width:22px;height:22px}
 .note{background:var(--note);border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px}
-#ledgerGuard{border-radius:16px;padding:14px 16px;margin-bottom:16px;overflow-wrap:anywhere}
-#ledgerGuard h2{display:flex;align-items:center;gap:8px;margin:0;font:var(--hw) 17px/1.4 var(--hf)}
-#ledgerGuard h2 svg{width:20px;height:20px;flex:none;color:var(--acc)}
+#ledgerGuard,#bookLost{border-radius:16px;padding:14px 16px;margin-bottom:16px;overflow-wrap:anywhere}
+#ledgerGuard h2,#bookLost h2{display:flex;align-items:center;gap:8px;margin:0;font:var(--hw) 17px/1.4 var(--hf)}
+#ledgerGuard h2 svg,#bookLost h2 svg{width:20px;height:20px;flex:none;color:var(--acc)}
 #guardMessage{margin:5px 0}
 #guardMeta{margin:0;font-size:13px}
-#ledgerGuard .guardActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#ledgerGuard .btn{display:grid;place-items:center;text-decoration:none;flex:1 1 100px;padding:0 6px}
+#bookLost p{margin:5px 0 0}
+#ledgerGuard .guardActions,#bookLost .guardActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#ledgerGuard .btn,#bookLost .btn{display:grid;place-items:center;text-decoration:none;flex:1 1 100px;padding:0 6px}
 #ledgerGuard #guardSheet{color:var(--ink)}
 #guardRetry:disabled{opacity:.65;cursor:wait}
 #ledgerGuard #guardPreview,#guardApply{width:100%;margin-top:12px}
@@ -200,6 +201,10 @@ if(curTheme==='milk')curTheme='neko';if(!THEMES[curTheme])curTheme='muji';applyT
     <button class="btn pri" id="guardApply" type="button" disabled>確認變更</button>
   </div>
   <div class="guardActions"><a class="btn" id="guardSheet" target="_blank" rel="noopener noreferrer">查看試算表</a><button class="btn pri" id="guardRetry" type="button">重新檢查</button></div>
+</section>
+<section class="note" id="bookLost" aria-labelledby="lostTitle" hidden>
+  <div role="status"><h2><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM12 8v4m0 4h.01"/></svg><span id="lostTitle"></span></h2><p id="lostText"></p></div>
+  <div class="guardActions"><button class="btn" id="lostPick" type="button"></button><button class="btn pri" id="lostGo" type="button"></button></div>
 </section>
 <p class="note" id="note" hidden></p>
 
@@ -288,6 +293,7 @@ body.waitBook main>section[id^="v-"],body.waitBook nav,body.waitBook #note{displ
   </form>
   <div id="onb"></div>
   <div id="revNote"></div>
+  <p class="note" id="missNote" role="status" hidden><span id="missText"></span> <button type="button" class="lnk" id="missOk">知道了</button></p>
   <div id="billNote"></div>
   <div class="hero">
     <small id="hOutL">本月總支出</small>
@@ -912,7 +918,7 @@ select.fld{-webkit-appearance:none;appearance:none;padding-right:38px;background
       <div id="createCheck" hidden><p role="status">正在確認上次的建立結果，請勿重複建立。</p><p id="checkTime"></p></div>
       <button type="button" class="btn pri" id="gCreate" style="width:100%">建立新帳本</button>
       <button type="button" class="btn" id="gChoose" style="width:100%;margin-top:8px">連接已有的帳本</button>
-      <p class="hint">新帳本會存到自己的 Google 雲端硬碟。換手機時，選擇原來的帳本就好。</p>
+      <p class="hint" id="pickHint"></p>
       <button type="button" class="lnk" id="gSwitch">換個 Google 帳號</button>
     </div>
     <div id="gOk" class="acct" hidden>
@@ -955,6 +961,7 @@ select.fld{-webkit-appearance:none;appearance:none;padding-right:38px;background
       <hr><details id="privacyMenu"><summary>帳號與隱私</summary>
       <div class="mlist">
         <button type="button" id="gQr"><span>更換自動記帳網址</span><small>網址外流時用。舊網址會失效，記得更新捷徑</small></button>
+        <button type="button" id="gOthers"><span>登出其他裝置</span><small>手機遺失或送人時用，這台會保持登入</small></button>
         <a href="privacy.html"><span>隱私權政策</span><small>App 用了哪些資料、存在哪裡</small></a>
         <button type="button" id="gForget" class="warn"><span>刪除我的登入資料</span><small>刪掉伺服器上關於你的資料並登出，記帳表不會被刪</small></button>
       </div>
@@ -1271,7 +1278,7 @@ const LS={
       }
       try{
         // 停寫期間，最後一次核對的帳本無法從雲端補回，不得為了騰出空間清除。
-        if(ledgerGuard())throw e;
+        if(ledgerGuard()||lostBook())throw e;
         const previous=localStorage.getItem('ledger.cache');
         localStorage.removeItem('ledger.cache');
         try{localStorage.setItem('ledger.'+k,JSON.stringify(v))}
@@ -1369,6 +1376,8 @@ function ledgerGuard(){
   if(!cfg?.g||!cfg.sheet)return null;
   const key=bookKey('guard');return guardMemory.get(key)||LS.get(key,null)
 }
+// 記帳表找不到或沒有權限時記下原因，讀得到就清掉。這段期間手機上的快取是最後一份資料，不清除。
+function lostBook(){return cfg?.g&&cfg.sheet?LS.get(bookKey('lost'),null):null}
 function pauseLedger(j){
   const key=bookKey('guard'),tab=String(j.sheetTab||'').trim();
   const message=String(j.message||'欄位有變動，請還原後再重新檢查。');
@@ -1548,7 +1557,9 @@ function fromServer(j,prev){prev=prev||{};const pend=LS.get('prefPend',null);
   const rateHistory={...(prev.rateHistory||{})};
   for(const [table,at] of [[prev.rates,prev.at],[j.rates,Date.now()]]){
     for(const [cu,r] of Object.entries(table||{}))if(cu!=='TWD'&&r>0&&Number.isFinite(+r)&&at)rateHistory[cu]={r:+r,at}}
-  return {book:bookKey(''),guardBase:cfg?.g?j.guardBase:undefined,tx:j.tx||[],accounts:normAcc(j),rates:j.rates||{TWD:1},rateHistory,categories:Array.isArray(j.categories)?j.categories:null,rules:Array.isArray(j.rules)?j.rules:[],splits:Array.isArray(j.splits)?j.splits:(prev.splits||[]),members:j.members&&typeof j.members==='object'?j.members:(prev.members||{}),backup:j.backup||prev.backup||{},trips:Array.isArray(j.trips)?j.trips:[],paused:Array.isArray(j.paused)?j.paused:[],prefs:{...(j.prefs||prev.prefs||{}),...(pend||{})},stock:j.stock&&Array.isArray(j.stock.v)?j.stock:(prev.stock||STOCK0),features:Array.isArray(j.features)?j.features:[],quotes:j.quotes||prev.quotes||null,at:Date.now()}}
+  // 共享分帳讀不到時留著上次讀到的那份。發起人的分帳表真的不在了，停止共享時就用這份搬回自己的帳本。
+  const kept={};for(const t of j.trips||[])if(t.down&&t.owner){const rows=(prev.splits||[]).filter(x=>x.trip===t.id);kept[t.id]=rows.length?rows:prev.kept?.[t.id]||[]}
+  return {book:bookKey(''),kept,guardBase:cfg?.g?j.guardBase:undefined,tx:j.tx||[],accounts:normAcc(j),rates:j.rates||{TWD:1},rateHistory,categories:Array.isArray(j.categories)?j.categories:null,rules:Array.isArray(j.rules)?j.rules:[],splits:Array.isArray(j.splits)?j.splits:(prev.splits||[]),members:j.members&&typeof j.members==='object'?j.members:(prev.members||{}),backup:j.backup||prev.backup||{},trips:Array.isArray(j.trips)?j.trips:[],paused:Array.isArray(j.paused)?j.paused:[],prefs:{...(j.prefs||prev.prefs||{}),...(pend||{})},stock:j.stock&&Array.isArray(j.stock.v)?j.stock:(prev.stock||STOCK0),features:Array.isArray(j.features)?j.features:[],quotes:j.quotes||prev.quotes||null,trash:j.trash?(j.trash.book||j.trash.trips?.length?j.trash:null):prev.trash||null,missed:j.missed||null,at:Date.now()}}
 const pendingIds=()=>new Set(outbox.filter(o=>o.op==='upsert').map(o=>o.tx.id));
 
 const GC=window.LEDGER_CONFIG||{};const gReady=!!(GC.api&&GC.clientId);
@@ -1592,7 +1603,9 @@ async function api(body,checkId,signal){
     if(review&&(!checkId||!cfg.sheet||body.sheet!==cfg.sheet))throw new Error('請重新檢查試算表');
     if(writes||review)requireCheck(checkId);
     const phone=['list','batch'].includes(body.action)?phoneInfo():null;
-    try{r=await fetch(GC.api+'/api',{method:'POST',signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,...(phone?{phone}:{}),session:tk})})}catch(e){throw new Error('無法連線')}
+    // 記帳表被丟進垃圾桶時 Google 照樣能讀寫，30 天後才永久刪除，所以每天順便問一次
+    const look=['list','batch'].includes(body.action)&&!!(server.trash||Date.now()-LS.get(bookKey('looked'),0)>72e6);
+    try{r=await fetch(GC.api+'/api',{method:'POST',signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,...(phone?{phone}:{}),...(look?{look}:{}),...(server.missed&&['list','batch'].includes(body.action)?{missedSeen:LS.get(bookKey('missed'),0)}:{}),session:tk})})}catch(e){throw new Error('無法連線')}
     const j=await r.json().catch(()=>({}));
     if(!cfg||cfg.token!==tk||!sameBook(origin)||!activeBook()){const e=new Error('帳號已切換');e.code='switched';throw e}
     // 若另一分頁較早完成或發現了新的異常，這次結果不得覆蓋快取或清掉待傳。
@@ -1600,7 +1613,7 @@ async function api(body,checkId,signal){
     if(!j.ok){
       // 沒有 Worker 的回覆（例如 Cloudflare 暫時中斷這次請求）時，不顯示看不懂的狀態碼，並沿用伺服器忙碌的自動重試。
       const busy=!j.error&&(r.status===408||r.status===429||r.status>=500);
-      const e=new Error(j.message||GERR[j.error]||j.error||(busy?'伺服器忙碌中，請稍後再試':'HTTP '+r.status));e.code=busy?'server':j.error;
+      const e=new Error(j.message||GERR[j.error]||j.error||(busy?'伺服器忙碌中，請稍後再試':'HTTP '+r.status));e.code=busy?'server':j.error;e.reason=j.reason;
       if(e.code==='login'||e.code==='reauth')needLogin=true;
       // 選擇另一份表時若格式不符，不要停用目前的帳本。
       if(cfg.sheet&&(writes||body.action==='stockValue'||(body.action==='use'&&body.id===cfg.sheet))
@@ -1610,6 +1623,7 @@ async function api(body,checkId,signal){
     if(review&&!r.ok)throw new Error('未收到確認，請重新檢查試算表');
     if(writes&&checkId&&(!r.ok||!completeCheck(body,j)))throw new Error('未讀到完整帳本，請稍後再試');
     if(phone)LS.set('phoneAway',phone.tz!==HOME_ZONE);
+    if(look&&j.trash)LS.set(bookKey('looked'),Date.now());
     needLogin=false;return j}
   const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,key:cfg.key}),redirect:'follow'});
   if(!r.ok)throw new Error('HTTP '+r.status);
@@ -1749,8 +1763,9 @@ function sync(manual=false){if(!cfg||(cfg.g&&!cfg.sheet))return Promise.resolve(
       if(!sameBook(origin)||!activeBook())throw Object.assign(new Error('帳號已切換'),{code:'switched'});
       requireCheck(checkId);
       clearTimeout(retryTimer);retryCount=0;
-      server=fromServer(j,server);LS.set('cache',server);resumeLedger(checkId);lastErr='';if(j.warn)toast(j.warn)}
+      server=fromServer(j,server);LS.set('cache',server);if(origin.g)localStorage.removeItem('ledger.'+bookKey('lost'));resumeLedger(checkId);lastErr='';if(j.warn)toast(j.warn)}
     catch(e){if(e.code==='switched'){syncing=false;status();return}lastErr=e.message||'無法連線';if(e.code==='no_sheet'&&cfg.g){cfg.sheet='';LS.set('cfg',cfg)}
+      if(e.code==='no_access'&&origin.g)LS.set(bookKey('lost'),{why:e.reason||'gone',msg:lastErr});
       if(e.code==='sheet_changed'&&cfg.g){await sheetMoved();lastErr=''}
       if(e.code==='busy')setTimeout(sync,4000);else retryPending(origin,e)}
     syncing=false;rebuild()}).finally(()=>{
@@ -1765,7 +1780,7 @@ function sync(manual=false){if(!cfg||(cfg.g&&!cfg.sheet))return Promise.resolve(
   syncP=request;return syncP}
 // 伺服器說這個帳號已經改用另一份記帳表（例如在別台裝置換了）：這台手機上給舊表的待傳紀錄先收著，不送進新表
 async function sheetMoved(){const old=cfg.sheet;try{const me=await api({action:'me'});const n=acctStash(cfg.email,old,['outbox','cache','budget','pref.noTrips','pref.autoBudget','pref.accBudget','prefPend'])+pending().length;closeBookEditors();
-  Object.assign(cfg,{sheet:me.sheet,sheetUrl:me.sheetUrl,quick:me.quick});LS.set('cfg',cfg);acctRestore(cfg.email,cfg.sheet);server=readCache();outbox=readyPending();rebuild();
+  Object.assign(cfg,{sheet:me.sheet,sheetUrl:me.sheetUrl,quick:me.quick});LS.set('cfg',cfg);acctRestore(cfg.email,cfg.sheet);if(cfg.sheet)LS.set(bookKey('rest'),{from:old});server=readCache();outbox=readyPending();rebuild();
   if(n)toast('這個帳號換了一份記帳表。原本那份還有 '+n+' 筆待上傳，先收著，切回那份就會補傳')}catch(e){}}
 // 同一期貸款還款：先看扣款帳戶、日期和貸款（本金看轉入的貸款帳戶，利息看分類或備註），再看金額。
 // 不依賴目前的貸款名稱或備註裡的空格。無法確定時也回傳候選，交給使用者選「同一筆」或「另記一筆」。Worker 有同一份規則。
@@ -2064,6 +2079,68 @@ function drawGuard(g,t){
   $('guardRetry').textContent=syncing?'檢查中…':'重新檢查';
   $('syncInfo').textContent='同步暫停。'+(r?.done?'請重新檢查試算表。':$('guardMessage').textContent)+' '+updated+waiting
 }
+// ---- 記帳表打不開、在垃圾桶裡，或剛改用比較舊的備份 ----
+let pickOther=false;
+const bookFields=['kind','date','amt','cat','acc','to','fee','note','cur','toAmt','split'];
+/** 從打不開的帳本改用備份以後，手機上比備份新的紀錄（新增的和改過的）和帳戶 */
+let restSeen={};
+function newerRows(){
+  const rest=cfg?.g&&cfg.sheet&&server.at?LS.get(bookKey('rest'),null):null;if(!rest)return null;
+  if(restSeen.tx!==tx||restSeen.key!==bookKey(rest.from))restSeen={tx,key:bookKey(rest.from),found:findNewer(rest)};
+  if(!restSeen.found)localStorage.removeItem('ledger.'+bookKey('rest'));   // 另一本帳，或已經沒有差別
+  return restSeen.found
+}
+function findNewer(rest){
+  const from={...cfg,sheet:rest.from};let base;try{base=JSON.parse(LS.get(stashKey(cfg.email,rest.from),{}).cache)}catch(e){return null}
+  const mine=applyOps(base,pending(from)),here=new Map(tx.map(t=>[t.id,t]));
+  if(!mine.tx.some(t=>here.has(t.id)))return null;
+  const same=(a,b)=>!a.review===!b.review&&(Number(a.rate)||1)===(Number(b.rate)||1)&&bookFields.every(k=>String(a[k]||'')===String(b[k]||''));
+  const rows=mine.tx.filter(t=>!here.has(t.id)||!same(t,here.get(t.id)));
+  return rows.length?{from,rows,accounts:mine.accounts.filter(a=>!accounts.some(x=>x.name===a.name))}:null
+}
+// 自動記帳送到伺服器卻沒能寫進帳本：捷徑不會再送，只能請使用者補記
+const missedNow=()=>activeBook()&&server.missed?.to>LS.get(bookKey('missed'),0)?server.missed:null;
+function drawMissed(){
+  const x=missedNow(),t=x&&new Date(x.from);$('missNote').hidden=!x;
+  if(x)$('missText').textContent=(t.getMonth()+1)+'/'+t.getDate()+' '+pad(t.getHours())+':'+pad(t.getMinutes())+(x.n>1?' 起有 '+x.n+' 則':' 有 1 則')+'自動記帳沒有記到，請核對後補記。'
+}
+$('missOk').onclick=()=>{const x=missedNow();if(!x)return;LS.set(bookKey('missed'),x.to);drawMissed();sync()};
+function drawLost(guard){
+  const lost=lostBook(),bin=server.trash,ok=activeBook()&&connected()&&!needLogin&&!guard;
+  const inBin=ok&&(lost?.why==='trash'||!lost&&!!bin),more=ok&&!lost&&!bin?newerRows():null;
+  const box=$('bookLost'),mode=ok&&lost&&!inBin?'gone':inBin?'bin':more?'rest':'';
+  box.hidden=!mode;box.dataset.mode=mode;if(!mode)return;
+  const trips=mode==='bin'&&!lost&&!bin.book?bin.trips:null;
+  $('lostTitle').textContent=mode==='gone'?'打不開記帳表':mode==='rest'?'手機上有較新的紀錄':trips?'分帳表在垃圾桶裡':'記帳表在垃圾桶裡';
+  $('lostText').textContent=mode==='gone'?lost.msg+'。'+(server.at?'手機上的資料都還在，新紀錄會先存手機。':'原本用的手機上還有資料，先不要在那裡登出。')+(/找不到/.test(lost.msg)?'剛永久刪除的檔案，25 天內可以請 Google 救回。':''):
+    mode==='rest'?'有 '+more.rows.length+' 筆是這份備份沒有的，或後來改過。':
+    trips?'#'+trips.join('、#')+' 的共享分帳滿 30 天就會永久刪除。請還原，或到那趟旅行停止共享。':'滿 30 天 Google 就會永久刪除，請先還原。';
+  $('lostPick').hidden=!!trips;$('lostPick').textContent=mode==='rest'?'不用':'重新選擇帳本';
+  $('lostGo').textContent=mode==='gone'?'再試一次':mode==='rest'?'補進來':'還原'
+}
+$('lostPick').onclick=()=>{
+  if(!activeBook())return;
+  if($('bookLost').dataset.mode==='rest'){localStorage.removeItem('ledger.'+bookKey('rest'));status();return}
+  pickOther=true;openSettings()
+};
+$('lostGo').onclick=async()=>{
+  const mode=$('bookLost').dataset.mode,origin={...cfg};if(!activeBook())return;
+  if(mode==='rest'){
+    const x=newerRows();if(!x)return;
+    const ops=[...x.accounts.map(({budget,cardChecks,...a})=>({op:'account',...a,...(Number(budget)?{budget}:{})})),...x.rows.map(t=>({op:'upsert',tx:t}))];
+    for(let i=0;i<ops.length;i+=20)if(!addOps(ops.slice(i,i+20)).length)return;
+    for(const k of queueKeys(x.from))localStorage.removeItem(k);
+    for(const k of [stashKey(cfg.email,x.from.sheet),bookKey('rest')])localStorage.removeItem('ledger.'+k);
+    status();toast('已補進 '+x.rows.length+' 筆');return
+  }
+  $('lostGo').disabled=true;
+  try{
+    if(mode==='bin')await api({action:'untrash'});
+    await sync(true);
+    if(sameBook(origin)&&activeBook()&&!lastErr)toast(mode==='bin'?'已還原':'已重新連上')
+  }catch(e){if(sameBook(origin))toast(e.message,...(e.code==='untrash'?['打開垃圾桶',()=>window.open('https://drive.google.com/drive/trash','_blank')]:[]))}
+  $('lostGo').disabled=false;status()
+};
 function status(){
   bookGate();
   if(!$('splitScrim').hidden)spSyncStatus();
@@ -2075,7 +2152,7 @@ function status(){
   const g=activeBook()&&ledgerGuard();
   const d=$('dot');d.className='dot'+(!connected()||lastErr||g?' off':outbox.length||syncing||count||holdRename()?' pend':'');
   const t=server.at?new Date(server.at):null;
-  drawGuard(g,t);
+  drawGuard(g,t);drawLost(g);drawMissed();
   if(g){note(needLogin?'Google 登入已過期，請到設定重新登入。':'');return}
   $('syncInfo').textContent=!cfg?'尚未登入':cfg.g&&!cfg.sheet?'還沒選記帳表':syncing&&!server.at?'正在讀取帳本…':syncing?'同步中…':lastErr?'上次同步沒有完成：'+lastErr+(outbox.length?`。已存手機，還有 ${outbox.length} 筆等待上傳`:''):outbox.length?`已存手機，還有 ${outbox.length} 筆等待上傳`:count?'有未同步的紀錄，請確認變更':'已同步'+(t?`（${t.getMonth()+1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}）`:'');
   if(!needLogin&&activeBook()&&!holdRename()&&count&&txConflicts()[0].ruleMatch){
@@ -2084,7 +2161,7 @@ function status(){
     review.type='button';review.className='lnk';review.textContent='核對紀錄';review.onclick=reviewTxConflict;
     $('note').appendChild(review);return
   }
-  note(needLogin?'Google 登入已過期，到設定重新登入一次，資料都還在。':cfg&&cfg.g&&!cfg.sheet?'還沒選記帳表，到設定選一下。':!cfg?($('setScrim').hidden?'還沒登入，按右上角的設定開始。':''):!activeBook()?'已切換帳本，這個分頁的紀錄保留在原帳本。':holdRename()?'改名後的紀錄尚未上傳，到設定確認帳戶。':count?'有 '+count+' 筆未同步，請到設定確認變更。':legacyPending().length?'舊版待傳紀錄需要先在設定確認所屬帳本。':lastErr&&outbox.length?'目前離線或無法連線，'+outbox.length+' 筆會在連上後自動上傳。':'');
+  note(needLogin?'Google 登入已過期，到設定重新登入一次，資料都還在。':cfg&&cfg.g&&!cfg.sheet?'還沒選記帳表，到設定選一下。':!cfg?($('setScrim').hidden?'還沒登入，按右上角的設定開始。':''):!activeBook()?'已切換帳本，這個分頁的紀錄保留在原帳本。':holdRename()?'改名後的紀錄尚未上傳，到設定確認帳戶。':count?'有 '+count+' 筆未同步，請到設定確認變更。':legacyPending().length?'舊版待傳紀錄需要先在設定確認所屬帳本。':lastErr&&outbox.length&&!lostBook()?(lastErr==='無法連線'||navigator.onLine===false?'目前離線或無法連線，'+outbox.length+' 筆會在連上後自動上傳。':lastErr.replace(/。$/,'')+'。'+outbox.length+' 筆已存手機。'):'');
 }
 
 // ---------- state & calc ----------
@@ -2525,7 +2602,7 @@ $('spShare').addEventListener('click',async e=>{const t=tripBy(spTag);
   if(e.target.closest('#shSend')){try{await navigator.share({title:'Maneki Neko 旅伴分帳',text:'一起用 Maneki Neko 記 #'+t.tag+' 的分帳：',url:shareUrl(t)})}catch(err){}return}
   if(e.target.closest('#shStop')){spStopArm=true;drawShare();return}
   if(e.target.closest('#shCancel')){spStopArm=false;drawShare();return}
-  if(e.target.closest('#shStopGo')){const b=e.target.closest('#shStopGo');b.disabled=true;spStopArm=false;await tripCall({action:'tripLeave',trip:t.id},t.owner?'已暫停共享，之後可以在這裡恢復':'已退出 #'+t.tag);drawShare();return}
+  if(e.target.closest('#shStopGo')){const b=e.target.closest('#shStopGo');b.disabled=true;spStopArm=false;await tripCall({action:'tripLeave',trip:t.id,...(server.kept?.[t.id]?.length?{rows:server.kept[t.id]}:{})},t.owner?'已暫停共享，之後可以在這裡恢復':'已退出 #'+t.tag);drawShare();return}
   if(e.target.closest('#shResume')){const b=e.target.closest('#shResume');b.disabled=true;b.textContent='恢復中…';if(await tripCall({action:'tripShare',tag:spTag},'已恢復共享，旅伴又看得到了')){spShareOpen=true;drawShare()}else{b.disabled=false;b.textContent='恢復共享'}}});
 $('spShare').addEventListener('submit',async e=>{e.preventDefault();const name=$('shName').value.trim().replace(/[,，、#\s]+/g,'');if(!name||name===ME){toast('請輸入你的名字');return}
   if((members[spTag]||[]).includes(name)){toast('旅伴裡已經有「'+name+'」，換一個名字');return}
@@ -6049,13 +6126,16 @@ function connUI(){const g=cfg&&cfg.g,legacy=!!cfg&&!g;
   $('setScrim').classList.toggle('welcome',welcome);
   $('welcomeBrand').hidden=!welcome;
   $('openOutside').hidden=!inApp;$('gLogin').hidden=inApp;
-  $('setT').textContent=!cfg?'開始記帳':g&&!cfg.sheet?'選擇帳本':'設定';
+  const pick=g&&!needLogin&&(!cfg.sheet||pickOther);
+  $('setT').textContent=!cfg?'開始記帳':g&&(!cfg.sheet||pick)?'選擇帳本':'設定';
+  $('pickHint').textContent=pickOther?'原來的記帳表還在，就選原來那份。不在了，就選雲端硬碟「Maneki Neko 備份」資料夾裡日期最新的一份。':'新帳本會存到自己的 Google 雲端硬碟。換手機時，選擇原來的帳本就好。';
+  $('gCreate').classList.toggle('pri',!pickOther);$('gChoose').classList.toggle('pri',pickOther);
   $('gBox').hidden=!gReady||(g&&!needLogin)||(legacy&&!toG);$('gLead').innerHTML=needLogin?'Google 登入已過期，重新登入一次就好，資料都還在。':'帳本存在你的 Google 雲端硬碟，誰能查看取決於檔案的分享設定。';
-  $('gPick').hidden=!(g&&!cfg.sheet&&!needLogin);
+  $('gPick').hidden=!pick;
   if(!$('gPick').hidden)watchCreation();
   $('gHi').textContent=g?cfg.email:'';
-  $('gOk').hidden=!(g&&cfg.sheet&&!needLogin);$('gMore').hidden=$('gOk').hidden;$('gEmail').textContent=g?cfg.email:'';$('gAv').textContent=g?(cfg.email||'?').slice(0,1).toUpperCase():'';$('gSheet').href=g&&cfg.sheetUrl||'#';
-  $('connOk').hidden=!legacy||toG;$('setMore').hidden=!cfg||(g&&(!cfg.sheet||needLogin))}
+  $('gOk').hidden=!(g&&cfg.sheet&&!needLogin)||pick;$('gMore').hidden=$('gOk').hidden;$('gEmail').textContent=g?cfg.email:'';$('gAv').textContent=g?(cfg.email||'?').slice(0,1).toUpperCase():'';$('gSheet').href=g&&cfg.sheetUrl||'#';
+  $('connOk').hidden=!legacy||toG;$('setMore').hidden=!cfg||(g&&(!cfg.sheet||needLogin||pick))}
 let toG=false;
 $('copyAppLink').onclick=async()=>{
   const url=location.origin+location.pathname;
@@ -6064,7 +6144,7 @@ $('copyAppLink').onclick=async()=>{
 };
 $('gRetry').onclick=()=>{$('gWait').hidden=true;$('gLogin').click()};
 function openSettings(){$('ruleSec').open=rules.length>0;endRuleEdit();drawThemes();drawFeats();drawRules();connUI();$('setScrim').hidden=false;status();document.body.style.overflow='hidden'}
-function closeSettings(){if(!cfg&&gReady&&!$('setScrim').hidden&&!invitation)return;$('setScrim').hidden=true;if(!cfg)status();freeScroll();if(typeof disarm==='function')disarm()}
+function closeSettings(){if(!cfg&&gReady&&!$('setScrim').hidden&&!invitation)return;$('setScrim').hidden=true;pickOther=false;if(!cfg)status();freeScroll();if(typeof disarm==='function')disarm()}
 $('gear').onclick=openSettings;
 $('newFixed').onclick=openFixed;
 function openFixed(){
@@ -6114,8 +6194,10 @@ function closeBookEditors(){
   for(const id of ['statDialog','accScrim','catScrim','splitScrim','joinScrim'])$(id).hidden=true;
   $('toast').hidden=true;freeScroll()}
 function gUse(j,fresh=false){stopCreationWatch();setTimeout(()=>{if(invitation)checkJoin()},50);
-  if(cfg.sheet&&j.sheet!==cfg.sheet){const n=acctStash(cfg.email,cfg.sheet,['outbox','cache','budget','pref.noTrips','pref.autoBudget','pref.accBudget','prefPend'])+pending().length;if(n)toast('原本那份記帳表還有 '+n+' 筆待上傳，先收著，切回那份就會補傳');closeBookEditors();acctRestore(cfg.email,j.sheet)}
+  const lost=lostBook()&&j.sheet!==cfg.sheet?cfg.sheet:'';localStorage.removeItem('ledger.'+bookKey('lost'));
+  if(cfg.sheet&&j.sheet!==cfg.sheet){const n=acctStash(cfg.email,cfg.sheet,['outbox','cache','budget','pref.noTrips','pref.autoBudget','pref.accBudget','prefPend'])+pending().length;if(n&&!lost)toast('原本那份記帳表還有 '+n+' 筆待上傳，先收著，切回那份就會補傳');closeBookEditors();acctRestore(cfg.email,j.sheet)}
   Object.assign(cfg,{sheet:j.sheet,sheetUrl:j.sheetUrl,quick:j.quick});LS.set('cfg',cfg);
+  if(lost&&!fresh)LS.set(bookKey('rest'),{from:lost});
   if(ledgerGuard())server=readCache();
   else{server=fromServer(j,{});LS.set('cache',server)}
   if(fresh&&!ledgerGuard()&&!server.tx.length){
@@ -6138,7 +6220,7 @@ function stopCreationWatch(){
 }
 function watchCreation(){
   stopCreationWatch();
-  if(!cfg?.g||cfg.sheet||creatingBook||!activeBook()||$('gPick').hidden||needLogin)return;
+  if(!cfg?.g||cfg.sheet&&!pickOther||creatingBook||!activeBook()||$('gPick').hidden||needLogin)return;
   const key=createKey();
   if(!recentlyCreated(key))return;
   const left=Math.ceil((LS.get(key,0)+120000-Date.now())/1000);
@@ -6154,13 +6236,13 @@ function watchCreation(){
 }
 async function existingBook(){
   const me=await api({action:'me'});
-  if(!me.sheet)return null;
+  if(!me.sheet||me.sheet===cfg.sheet)return null;   // 目前這份打不開時，不算已經有帳本
   const snap=await api({action:'list',sheet:me.sheet});
   return {...snap,sheet:me.sheet,sheetUrl:me.sheetUrl,quick:me.quick}
 }
 $('gCreate').onclick=()=>tryCreate(false);
 async function tryCreate(checkOnly){
-  if(creatingBook||!cfg?.g||cfg.sheet||!activeBook())return;
+  if(creatingBook||!cfg?.g||cfg.sheet&&!pickOther||!activeBook())return;
   const origin={...cfg},key=createKey(),btn=$('gCreate');
   const busy=v=>{for(const id of ['gCreate','gChoose','gSwitch'])$(id).disabled=v};
   stopCreationWatch();
@@ -6195,7 +6277,7 @@ $('gChoose').onclick=async()=>{const b=$('gChoose');b.disabled=true;
       .setCallback(async d=>{if(d.action!==google.picker.Action.PICKED)return;try{const j=await api({action:'use',id:d.docs[0].id});gUse(j);closeSettings();toast('已接上「'+(d.docs[0].name||'記帳表')+'」')}catch(e){toast('接不上這份記帳表：'+e.message)}}).build().setVisible(true)}
   catch(e){toast('打不開雲端硬碟：'+e.message)}b.disabled=false};
 function loadPicker(){return new Promise((ok,no)=>{if(window.google&&google.picker)return ok();const sc=document.createElement('script');sc.src='https://apis.google.com/js/api.js';sc.onload=()=>gapi.load('picker',{callback:ok,onerror:no});sc.onerror=()=>no(new Error('載入失敗'));document.head.appendChild(sc)})}
-let qrArm=false,armT;const disarm=()=>{qrArm=false;forgetArm=false;$('gQr').querySelector('span').textContent='更換自動記帳網址';const f=$('gForget');if(f&&!f.disabled)f.querySelector('span').textContent='刪除我的登入資料'};
+let qrArm=false,armT;const disarm=()=>{qrArm=false;forgetArm=false;othersArm=false;$('gQr').querySelector('span').textContent='更換自動記帳網址';$('gOthers').querySelector('span').textContent='登出其他裝置';const f=$('gForget');if(f&&!f.disabled)f.querySelector('span').textContent='刪除我的登入資料'};
 $('gQr').onclick=async()=>{if(!qrArm){disarm();qrArm=true;$('gQr').querySelector('span').textContent='再按一次確定更換';clearTimeout(armT);armT=setTimeout(disarm,6000);return}
   disarm();try{const j=await api({action:'quickReset'});cfg.quick=j.quick;LS.set('cfg',cfg);toast('已更換自動記帳網址。舊網址已失效，請記得更新捷徑')}catch(e){toast('沒有成功：'+e.message)}};
 function clearDrafts(){clearFirstInput();
@@ -6205,20 +6287,27 @@ const wipeAcct=()=>{clearInvite();clearDrafts();for(const k of ['cfg',...ACCT_KE
 // 刪除登入資料或忘記 App 鎖密碼時，帳本留在這台裝置的草稿、標記和收起來的資料也一起清掉
 const dropKept=own=>{for(const k of Object.keys(localStorage))if(k.startsWith('ledger.')&&k.includes(own))localStorage.removeItem(k)};
 const openConflicts=email=>Object.keys(localStorage).filter(k=>k.startsWith('ledger.txConflicts.['+JSON.stringify(email)+',')).reduce((n,k)=>n+(LS.get(k.slice(7),[])||[]).length,0);
+let othersArm=false;$('gOthers').onclick=async()=>{
+  if(!othersArm){disarm();othersArm=true;$('gOthers').querySelector('span').textContent='再按一次確定登出';clearTimeout(armT);armT=setTimeout(disarm,6000);return}
+  disarm();try{await api({action:'logoutOthers'});toast('其他裝置都已登出')}catch(e){toast('沒有成功：'+e.message)}};
 let forgetArm=false;$('gForget').onclick=async()=>{const b=$('gForget'),sp=b.querySelector('span'),reset=()=>{forgetArm=false;sp.textContent='刪除我的登入資料';b.disabled=false};
   if(!forgetArm){disarm();forgetArm=true;sp.textContent='再按一次確定刪除';clearTimeout(armT);armT=setTimeout(disarm,6000);return}
   b.disabled=true;sp.textContent='刪除中…';
   if(pending().length||legacyPending().length)await sync();
   const remaining=pending().length+legacyPending().length+otherPending(cfg.email)+otherStash(cfg.email)+openConflicts(cfg.email);
-  if(remaining){reset();toast('還有 '+remaining+' 筆待傳或待確認，請到原帳本處理後再刪除');return}
+  const forget=async()=>{
+  b.disabled=true;sp.textContent='刪除中…';
   try{await api({action:'forget'})}catch(e){reset();toast('沒有刪除成功：'+e.message+'。連上網路再試一次，手機上的資料都還在');return}
   const email=cfg&&cfg.email;wipeAcct();localStorage.removeItem('ledger.acct.'+email);dropKept('.acct.'+email+'|');dropKept('.['+JSON.stringify(email)+',');location.reload()};
+  // 帳本已經不在時，這些紀錄永遠傳不上去，不能因此無法刪除
+  if(remaining){reset();toast('還有 '+remaining+' 筆待傳或待確認，刪除後就找不回來。','仍要刪除',forget);return}
+  await forget()};
 $('gSwitch').onclick=()=>$('gOut').click();
 $('gOut').onclick=async()=>{if(!activeBook()){location.reload();return}const n=pending().length+legacyPending().length;
   try{await api({action:'logout'})}catch(e){}
   if(!activeBook()){location.reload();return}
   // 還沒上傳的先收著（照帳號和記帳表），下次用同一個帳號登入就補傳
-  if(cfg&&cfg.email)acctStash(cfg.email,cfg.sheet,['outbox','prefPend']);wipeAcct();if(n)LS.set('outMsg',n);location.reload()};
+  if(cfg&&cfg.email)acctStash(cfg.email,cfg.sheet,['outbox','prefPend',...(lostBook()?['cache']:[])]);wipeAcct();if(n)LS.set('outMsg',n);location.reload()};
 {const n=LS.get('outMsg',0);if(n){LS.set('outMsg',0);setTimeout(()=>toast('已登出。還沒上傳的 '+n+' 筆先收在這台手機，下次用同一個帳號登入會補傳'),800)}}$('setClose').onclick=closeSettings;
 $('setScrim').addEventListener('click',e=>{if(e.target===$('setScrim'))closeSettings()});
 $('setForm').addEventListener('submit',e=>e.preventDefault());
@@ -6253,7 +6342,8 @@ function note(m){$('note').hidden=!m;$('note').textContent=m||''}
 // feature switches
 function drawFeats(){$('feats').innerHTML=FEATS.map(([k,n,d])=>`<div class="feat"><span><b>${n}</b><small>${d}</small></span><button type="button" class="tgl" data-ft="${k}" role="switch" aria-checked="${F(k)}" aria-label="${n}"></button></div>${k==='lock'&&F('lock')?lockRows():''}`).join('');
   $('splitCfg').hidden=!F('split');$('scLink').hidden=false;$('pName').value=partner;
-  const bk=server.backup||{};$('bkSw').setAttribute('aria-checked',!!bk.on);$('bkLast').textContent=bk.unverified?'。暫時無法確認這份帳本的備份。':bk.last?'。上次備份 '+bk.last:'。這份帳本尚未備份。';
+  const bk=server.backup||{};$('bkSw').setAttribute('aria-checked',!!bk.on);const now0=todayStr(),missed=bk.on&&bk.last&&bk.last.slice(0,7)<now0.slice(0,7)&&+now0.slice(8)>7&&ymd(new Date(server.at))===now0;   // 每月 1 到 7 號會重試，之後要自己再開一次
+  $('bkLast').textContent=bk.unverified?'。暫時無法確認這份帳本的備份。':bk.last?'。上次備份 '+bk.last+(missed?'，本月沒有備份成功，請關掉再打開一次':''):'。這份帳本尚未備份。';
   $('ruleSec').hidden=!F('repeat')}
 $('feats').addEventListener('click',async e=>{const b=e.target.closest('[data-ft]');if(!b)return;const k=b.dataset.ft,on=!F(k);
   if(k==='accBudget'){
@@ -6491,7 +6581,7 @@ function drawAccList(){
   if(quickBalance)return;
   const draft=cardDrafts(),folds=[...$('accList').querySelectorAll('details[data-fold][open]')].filter(d=>d.closest('.ace')?.previousElementSibling?.dataset.key===editAcc).map(d=>d.dataset.fold);
   $('accList').innerHTML=ACC.map(([g,l])=>`<div class="acg"><h3>${esc(g)}</h3>${l.map(a=>{const inf=accInfo(a);const n=tx.filter(t=>t.acc===a||t.to===a).length;return `<div class="acr" data-key="${esc(a)}">${DH}<span class="an">${ai(a)}${esc(a)}${curOf(a)!=='TWD'?`<i class="ctag">${curOf(a)}</i>`:''}</span><button type="button" data-edit="${esc(a)}">${editAcc===a?'收起':'編輯'}</button><button type="button" data-del="${esc(a)}" class="${delAcc===a?'arm':''}">${delAcc===a?'再按一次刪除':'刪除'}</button></div>`+(delAcc===a?deletionInfo(a,n):'')+
-    (editAcc===a?`<div class="ace"><span class="lbl">名稱</span><form data-rn="${esc(a)}" style="display:flex;gap:8px"><input class="fld" value="${esc(a)}" maxlength="30" aria-label="帳戶名稱"><button class="btn pri" style="flex:none">改名</button></form>${useCardCheck(inf)?cardForm(a):balanceForm(a,inf)+balanceHelp(a)}${inf.group==='信用卡'&&F('bills')?'<details class="minor" data-fold="bill"><summary>帳單與繳款提醒</summary>'+billForm(a,inf)+'</details>':''}${inf.group==='投資・貸款'?loanForm(a,inf):''}<details class="minor" data-fold="more"><summary>更多設定</summary>${F('review')&&['信用卡','銀行帳戶'].includes(inf.group)?`<span class="lbl">自動記帳時怎麼認出這個帳戶（選填）</span><p class="hint" style="margin:0 0 6px">通常不用填：自動記帳第一次遇到一張卡時，你在「待確認」幫它選一次帳戶，之後同一張卡（Apple Pay 的卡名或通知裡的末四碼）就會自動認得。想一開始就認得，可以先填卡號末四碼或 Apple Pay 的卡名，有好幾個用逗號分開。</p><form data-kw="${esc(a)}" style="display:flex;gap:8px"><input class="fld" value="${esc(inf.keys||'')}" placeholder="例如 1234"><button class="btn pri" style="flex:none">儲存</button></form>`:''}<span class="lbl">類型</span><div class="grps">${GROUPS.map(g=>`<button type="button" data-grp="${g}" aria-pressed="${(GROUPS.includes(inf.group)?inf.group:'其他')===g}">${g}</button>`).join('')}</div><span class="lbl">幣別</span>${n||Number(inf.opening)?`<p class="hint" style="margin:0">${curOf(a)}。已經有紀錄或餘額，不能直接改幣別（舊的金額會被當成新幣別）。要換幣別，請新增一個外幣帳戶，再用轉帳把錢轉過去。</p>`:ongoingMoneyRule(a)?`<p class="hint" style="margin:0">${curOf(a)}。有固定收支或自動還款，請另建其他幣別的帳戶。</p>`:`<select class="fld" data-cur style="max-width:14em">${curOpts(curOf(a))}</select>`}<span class="lbl">顏色</span><div class="sws">${ACOL.map(c=>`<button type="button" data-col="${c}" style="background:${c}" aria-label="顏色 ${c}" aria-pressed="${acColor(inf)===c&&!inf.img}"></button>`).join('')}</div></details></div>`:'')}).join('')}</div>`).join('')||'<p class="empty">還沒有帳戶</p>';
+    (editAcc===a?`<div class="ace"><span class="lbl">名稱</span><form data-rn="${esc(a)}" style="display:flex;gap:8px"><input class="fld" value="${esc(a)}" maxlength="30" aria-label="帳戶名稱"><button class="btn pri" style="flex:none">改名</button></form>${useCardCheck(inf)?cardForm(a):balanceForm(a,inf)+balanceHelp(a)}${inf.group==='信用卡'&&F('bills')?'<details class="minor" data-fold="bill"><summary>帳單與繳款提醒</summary>'+billForm(a,inf)+'</details>':''}${inf.group==='投資・貸款'?loanForm(a,inf):''}<details class="minor" data-fold="more"><summary>更多設定</summary>${F('review')&&['信用卡','銀行帳戶','現金・電子支付'].includes(inf.group)?`<span class="lbl">自動記帳時怎麼認出這個帳戶（選填）</span><p class="hint" style="margin:0 0 6px">通常不用填：自動記帳第一次遇到一張卡時，你在「待確認」幫它選一次帳戶，之後同一張卡（Apple Pay 的卡名、通知裡的末四碼，或 LINE Pay 這類支付 App）就會自動認得。想一開始就認得，可以先填卡號末四碼、Apple Pay 的卡名或支付 App 的名稱，有好幾個用逗號分開。</p><form data-kw="${esc(a)}" style="display:flex;gap:8px"><input class="fld" value="${esc(inf.keys||'')}" placeholder="例如 1234"><button class="btn pri" style="flex:none">儲存</button></form>`:''}<span class="lbl">類型</span><div class="grps">${GROUPS.map(g=>`<button type="button" data-grp="${g}" aria-pressed="${(GROUPS.includes(inf.group)?inf.group:'其他')===g}">${g}</button>`).join('')}</div><span class="lbl">幣別</span>${n||Number(inf.opening)?`<p class="hint" style="margin:0">${curOf(a)}。已經有紀錄或餘額，不能直接改幣別（舊的金額會被當成新幣別）。要換幣別，請新增一個外幣帳戶，再用轉帳把錢轉過去。</p>`:ongoingMoneyRule(a)?`<p class="hint" style="margin:0">${curOf(a)}。有固定收支或自動還款，請另建其他幣別的帳戶。</p>`:`<select class="fld" data-cur style="max-width:14em">${curOpts(curOf(a))}</select>`}<span class="lbl">顏色</span><div class="sws">${ACOL.map(c=>`<button type="button" data-col="${c}" style="background:${c}" aria-label="顏色 ${c}" aria-pressed="${acColor(inf)===c&&!inf.img}"></button>`).join('')}</div></details></div>`:'')}).join('')}</div>`).join('')||'<p class="empty">還沒有帳戶</p>';
   for(const d of $('accList').querySelectorAll('details[data-fold]'))d.open=folds.includes(d.dataset.fold);
   restoreCardDrafts(draft)
 }
