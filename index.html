@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v115">
+<meta name="build" content="ledger-v116">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -442,7 +442,8 @@ body.waitBook main>section[id^="v-"],body.waitBook nav,body.waitBook #note{displ
 .seg button[aria-pressed=true]{background:var(--sel)}
 .bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:150px;padding-top:8px}
 .bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
-.bars i{display:block;width:100%;max-width:26px;background:var(--deco);border-radius:6px 6px 2px 2px;min-height:2px}
+/* 長條只分配標籤以外的高度，金額接近的月份才看得出高低。 */
+.bars i{display:block;flex:var(--p,0) 0 0px;width:100%;max-width:26px;background:var(--deco);border-radius:6px 6px 2px 2px;min-height:2px}
 .bars i.on{background:var(--acc)}
 .bars.b6{grid-template-columns:repeat(6,minmax(0,1fr));height:140px}.bars.b6 div b{font-size:10px;font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 #nwChart svg{display:block;width:100%;height:auto;overflow:visible}#nwChart text{font-size:10px;fill:var(--mute)}
@@ -3347,7 +3348,7 @@ function drawTrends(){$('trWrap').hidden=!F('trends');$('nwWrap').hidden=!F('tre
   const top=Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,6).map(e=>e[0]);if(trCat&&!top.includes(trCat))top.push(trCat);
   $('trChips').innerHTML=['',...top].map(k=>`<button type="button" class="chip" data-tc="${esc(k)}" aria-pressed="${trCat===k}">${k?esc(k):'總'+label}</button>`).join('');
   const vals=per.map(p=>trCat?(p.byCat[trCat]||0):p.total),mx=Math.max(1,...vals);
-  $('trBars').innerHTML=vals.map((v,i)=>`<div title="${ms[i][0]} 年 ${ms[i][1]} 月${label} ${money(v)}"><b>${v?kfmt(v):''}</b><i class="${i===5?'on':''}" style="height:${Math.max(0,v/mx*100)}%;${trCat?'background:'+col(trCat)+';opacity:'+(i===5?1:.55):''}"></i><span>${ms[i][1]}月</span></div>`).join('');
+  $('trBars').innerHTML=vals.map((v,i)=>`<div title="${ms[i][0]} 年 ${ms[i][1]} 月${label} ${money(v)}"><b>${v?kfmt(v):''}</b><i class="${i===5?'on':''}" style="--p:${Math.max(0,v/mx)};${trCat?'background:'+col(trCat)+';opacity:'+(i===5?1:.55):''}"></i><span>${ms[i][1]}月</span></div>`).join('');
   const pv=vals.slice(0,5).filter(v=>v>0),avg=pv.length?pv.reduce((a,b)=>a+b,0)/pv.length:0;{const n=new Date(),cur=Y===n.getFullYear()&&M===n.getMonth()+1,left=dim(Y,M-1)-n.getDate();$('trNote').textContent=ym()>td.slice(0,7)?'未來月份只顯示預計收支，不比較增減。':!avg?'':cur?`${pv.length===5?'前 5 個月':'有'+label+'的 '+pv.length+' 個月'}平均 ${money(avg)}，${M} 月到今天 ${money(vals[5])}${left>0?`，還有 ${left} 天`:''}`:`${pv.length===5?'前 5 個月':'有'+label+'的 '+pv.length+' 個月'}平均 ${money(avg)}，${M} 月${vals[5]>avg?'多':'少'} ${money(Math.abs(vals[5]-avg))}`}
   // net worth
   const opening=openingStatus(balances());
@@ -3449,8 +3450,8 @@ function render(){{const yr=showYear();$('prev').setAttribute('aria-label',yr?'�
      // 同步或跨日重繪時保留未送出的旅行名稱。
      if(!(inv&&$('tripInvite').querySelector('#hTripIn'))){
        $('tripNote').innerHTML=inv?'':h;$('tripInvite').innerHTML=inv?h:''}}
-    {const bal=balances();const due=ALLACC.map(n=>[n,billInfo(n,bal[n]||0)]).filter(([,b])=>b&&b.billed>0&&b.due&&b.days<=7);
-     $('billNote').innerHTML=due.map(([n,b])=>`<button type="button" data-pay="${esc(n)}"><span class="an">${ai(n)}<span>${esc(n)} ${b.days<0?'<b>已逾期</b>':mdStr(b.due)+' 前'}${b.checked?'應繳':'預估應繳'} <b>${esc(fxAmt(b.billed,curOf(n)))}</b>${b.planned?'<br><small>'+esc(plannedText(n,b))+'</small>':''}</span></span><span style="color:var(--acc);white-space:nowrap;flex:none">${payAction(b)}</span></button>`).join('')}
+    {const bal=balances();const due=ALLACC.map(n=>[n,billInfo(n,bal[n]||0)]).filter(([,b])=>b&&b.billed>0&&b.due&&(b.days<=7||b.late>=1));
+     $('billNote').innerHTML=due.map(([n,b])=>`<button type="button" data-pay="${esc(n)}"${b.days>7?` data-part="${b.late}"`:''}><span class="an">${ai(n)}<span>${esc(n)} ${b.days>7?'<b>上期未繳</b>':(b.days<0?'<b>已逾期</b>':mdStr(b.due)+' 前')+(b.checked?'應繳':'預估應繳')} <b>${esc(fxAmt(b.days>7?b.late:b.billed,curOf(n)))}</b>${b.planned?'<br><small>'+esc(plannedText(n,b))+'</small>':''}</span></span><span style="color:var(--acc);white-space:nowrap;flex:none">${payAction(b)}</span></button>`).join('')}
     {const n=new Date();$('hOutL').textContent=Y===n.getFullYear()&&M===n.getMonth()+1?'本月總支出':(Y!==n.getFullYear()?Y+' 年 ':'')+M+' 月支出'}
     if(s.out<0)$('hOutL').textContent='本月淨退款';
     $('hOut').textContent=money(Math.abs(s.out));{const sb=budSums(),B=sb.limit,n=new Date(),cur=Y===n.getFullYear()&&M===n.getMonth()+1,el=$('hBud');
@@ -3573,7 +3574,7 @@ function render(){{const yr=showYear();$('prev').setAttribute('aria-label',yr?'�
       const mx=Math.max(1,...per);
       $('sMonthVal').textContent=M+' 月 '+money(per[M-1]);
       $('sMonthPick').innerHTML=per.map((v,i)=>`<option value="${i+1}"${i+1===M?' selected':''}>${i+1} 月 ${money(v)}</option>`).join('');
-      $('sBars').innerHTML=per.map((v,i)=>`<div title="${i+1}月 ${money(v)}" role="button" tabindex="0" data-month="${i+1}" aria-label="${i+1} 月${label} ${money(v)}" aria-pressed="${i+1===M}"><i class="${i+1===M?'on':''}" style="height:${Math.max(0,v/mx*100)}%"></i><span>${i+1}</span></div>`).join('');
+      $('sBars').innerHTML=per.map((v,i)=>`<div title="${i+1}月 ${money(v)}" role="button" tabindex="0" data-month="${i+1}" aria-label="${i+1} 月${label} ${money(v)}" aria-pressed="${i+1===M}"><i class="${i+1===M?'on':''}" style="--p:${Math.max(0,v/mx)}"></i><span>${i+1}</span></div>`).join('');
     }
     const acc=Object.entries(ss.byAcc).sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...acc.map(a=>a[1]));
     const more=$('sAccMore'),scope=[ym(),statY,statKind].join('/');
@@ -3739,6 +3740,15 @@ function billInfo(n,bal){const a=accInfo(n);if(!F('bills')||a.group!=='信用卡
     if(x.kind==='xfer')unb+=(Number(x.amt)||0)+(Number(x.fee)||0)}
   const owed=Math.max(0,-(bal===undefined?balances()[n]||0:bal));unb=Math.max(0,Math.min(unb,owed));
   const billed=Math.round(Math.max(0,owed-unb)*100)/100;const days=due?Math.round((due-t)/864e5):null;
+  // 上一期沒繳的金額，跨過結帳日就併進這一期。它早就到期了，要另外算出來繼續提醒。
+  // 上一期結帳前沒有任何紀錄的卡，不知道起始欠款是哪一期的，不當成逾期。
+  let late=0;if(due&&billed>0&&!checked){
+    const pm=new Date(last.getFullYear(),last.getMonth()-1,1);pm.setDate(Math.min(sd,dim(pm.getFullYear(),pm.getMonth())));
+    const ps=ymd(pm),known=!!check&&check.day>=ps;let since=known?check.pending:0,old=!!check;
+    for(const x of tx){if(x.acc!==n&&x.to!==n||pendingQuick(x)||x.date>td)continue;
+      if(x.date<=ps)old=true;
+      if(x.acc===n&&x.kind!=='in'&&(known||x.date>ps)&&!cardCovered(x,check))since+=(Number(x.amt)||0)+(x.kind==='xfer'?Number(x.fee)||0:0)}
+    if(old)late=Math.max(0,Math.round(Math.min(billed,owed-Math.max(0,since))*100)/100)}
   // 預記不等於已扣款，餘額和應繳仍以今天為準。下一期的預記不抵這一期。
   const next=noCycle?t:last,y=next.getFullYear(),m=next.getMonth()+1;
   const until=ymd(new Date(y,m,Math.min(noCycle?t.getDate():sd,dim(y,m))));
@@ -3746,7 +3756,7 @@ function billInfo(n,bal){const a=accInfo(n);if(!F('bills')||a.group!=='信用卡
     .map(x=>[x.id,x.date,x.acc,Math.round((Number(x.toAmt)>0?x.toAmt:(x.cur||'TWD')===curOf(n)?x.amt:0)*100)])
     .filter(x=>x[3]>0).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
   const scheduled=upcoming.filter(x=>x[1]<until),planned=scheduled.reduce((v,x)=>v+x[3],0)/100;
-  return {billed,unbilled:Math.round(unb*100)/100,due,days,last:noCycle?null:last,payFrom:a.payFrom,checked,
+  return {billed,late,unbilled:Math.round(unb*100)/100,due,days,last:noCycle?null:last,payFrom:a.payFrom,checked,
     upcoming,planned,planDate:scheduled.length===1?scheduled[0][1]:''}}
 function plannedText(n,b){
   const when=b.planDate?Number(b.planDate.slice(5,7))+'/'+Number(b.planDate.slice(8))+' ':'';
@@ -3765,7 +3775,7 @@ function billLine(n,bi,expanded=false){if(!bi)return '';
     !bi.due&&nx?'<br>設定繳款日才會提醒':'';
   return `<div class="credit-line"><details data-statement="${esc(n)}"${expanded?' open':''}>
     <summary aria-label="${esc(n)}，${bi.checked?'本期應繳':'預估應繳'} ${esc(fxAmt(bi.billed,cu))}${date?'，'+date+' 到期':''}${bi.planned?'，'+esc(plannedText(n,bi)):''}，帳單明細">${amount}${due}${bi.planned?'<span>'+esc(plannedText(n,bi))+'</span>':''}</summary>
-    <small>${bi.checked?'未入帳':'結帳後消費'} ${esc(fxAmt(bi.unbilled,cu))}<br>${nx?mdStr(nx)+' 出下一期帳單':'尚未設定結帳日'}${info}</small>
+    <small>${bi.late?'含上期未繳 '+esc(fxAmt(bi.late,cu))+'<br>':''}${bi.checked?'未入帳':'結帳後消費'} ${esc(fxAmt(bi.unbilled,cu))}<br>${nx?mdStr(nx)+' 出下一期帳單':'尚未設定結帳日'}${info}</small>
     <div>${useCardCheck(accInfo(n))?`<button type="button" class="lnk" data-check-card="${esc(n)}">核對帳單</button>`:''}<button type="button" class="lnk" data-config-card="${esc(n)}">帳單設定</button></div>
   </details>${bi.billed>0?`<button type="button" class="btn" data-pay="${esc(n)}">${payAction(bi)}</button>`:''}</div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-settle]');if(!b)return;
@@ -3812,19 +3822,19 @@ function confirmCardPayment(t){
   return false
 }
 // 記錄繳款：只新增一筆轉帳，不會真的付款。先以全額反算扣款，手改扣款後再試算卡片入帳。
-function payCard(n){const bi=billInfo(n);openSheet(null);payFix=null;setKind('xfer');$('fDate').value=todayStr();dqUI();
+function payCard(n,part=0){const bi=billInfo(n);openSheet(null);payFix=null;setKind('xfer');$('fDate').value=todayStr();dqUI();
   const banks=ALLACC.filter(x=>accInfo(x).group!=='信用卡'&&x!==n);
   const missing=bi?.payFrom&&!banks.includes(bi.payFrom);
   const from=missing?'':bi?.payFrom||banks.find(x=>accInfo(x).group==='銀行帳戶'&&curOf(x)===curOf(n))||banks[0]||'';
   if(!from&&!$('fFrom').querySelector('option[value=""]'))$('fFrom').add(new Option('請選帳戶',''),0);
   $('fFrom').value=from;
   selVal($('fTo'),n,ALLACC[0]);toAmtTouched=false;rateTouched=false;$('fAmt').value='';$('fToAmt').value='';
-  const owe=bi&&bi.billed>0?+(bi.planned<bi.billed?bi.billed-bi.planned:bi.billed).toFixed(2):0,cf=curOf(from),cn=curOf(n);
+  const full=bi&&bi.billed>0?+(bi.planned<bi.billed?bi.billed-bi.planned:bi.billed).toFixed(2):0,owe=part>0?Math.min(part,full):full,cf=curOf(from),cn=curOf(n);
   if(owe&&cf===cn)$('fAmt').value=String(owe);
   if(owe)payFix={owe,cur:cn,card:n,check:paymentCheck(n,bi)};
   if(owe&&cf!==cn){$('fToAmt').value=String(owe);toAmtTouched=true;const r1=cn==='TWD'?1:rates[cn],r2=cf==='TWD'?1:rates[cf];if(r1&&r2)$('fAmt').value=String(Math.round(owe*r1/r2*(cf==='TWD'?1:100))/(cf==='TWD'?1:100))}
   $('fNote').value='繳卡費';drawAccChips()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-pay]');if(b){e.stopPropagation();payCard(b.dataset.pay)}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pay]');if(b){e.stopPropagation();payCard(b.dataset.pay,Number(b.dataset.part))}},true);
 // 只改提示。未建立起始餘額的現金和存款，不把第一筆消費誤稱為負債。
 function openingStatus(b){
   const pending=starter()?ALLACC.filter(a=>b[a]<0&&initialBalance(a)):[];
@@ -6200,7 +6210,7 @@ async function manualSync(){
 }
 $('syncNow').onclick=$('guardRetry').onclick=manualSync;
 $('csv').onclick=()=>{
-  const cell=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s)&&!/^-?\d/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const cell=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s)&&!/^-?\d+(\.\d+)?$/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const K={out:'支出',in:'收入',xfer:'轉帳'};
   const asOf=todayStr();
   const lines=[['日期','類型','金額','幣別','匯率','台幣金額','分類','付款方式／轉出','轉入','轉入金額','手續費','備註','狀態','計入支出（台幣）','計入收入（台幣）','收支結餘（台幣）','基準日']].concat(sortTx(tx).reverse().map(t=>{
