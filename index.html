@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v120">
+<meta name="build" content="ledger-v121">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -214,13 +214,10 @@ if(curTheme==='milk')curTheme='neko';if(!THEMES[curTheme])curTheme='muji';applyT
 
 .hero small{display:block;font-size:14px;color:var(--heroMute);position:relative}
 .hero .big{position:relative;font:var(--nw) 44px/1.05 var(--nf);margin:4px 0 14px;letter-spacing:-.02em}
-.hero .row{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.hero .row div{background:var(--tile);border-radius:12px;padding:8px 10px}
+.hero .row{position:relative;display:flex;flex-wrap:wrap;gap:8px}
+.hero .row div{flex:1 1 0;min-width:min-content;max-width:100%;background:var(--tile);border-radius:12px;padding:8px 10px}
 .hero .row span{display:block;font-size:12px;color:var(--heroMute)}
-.hero .row b{font-weight:var(--nw);font-size:17px}
-#v-home .hero .row{display:flex;flex-wrap:wrap}
-#v-home .hero .row div{flex:1 1 0;min-width:min-content;max-width:100%}
-#v-home .hero .row b{overflow-wrap:break-word}
+.hero .row b{font-weight:var(--nw);font-size:17px;overflow-wrap:break-word}
 #v-home .hero .big{font-size:clamp(28px,10vw,44px);overflow-wrap:anywhere}
 #v-home .hero .hbud .bt{flex-wrap:wrap;gap:2px 8px}
 #v-home .hero .hbud .bt span{overflow-wrap:anywhere}
@@ -385,7 +382,7 @@ body.waitBook main>section[id^="v-"],body.waitBook nav,body.waitBook #note{displ
 .spcu{display:grid;grid-template-columns:5em minmax(0,1fr);gap:6px 8px;align-items:center;font-size:14px}.spcu .fld{height:40px}
 .tagl{display:grid;gap:8px}.htrh{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;min-height:40px;text-align:left;font-size:15px;color:var(--ink)}.htrh>b{font:var(--hw) 17px/1.2 var(--hf);flex:none}.htrh span{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden}.htrh span b{color:var(--ink)}.htrh .live{font-style:normal;font-size:11px;font-weight:700;color:var(--accInk);background:var(--acc);border-radius:999px;padding:1px 8px}.htrh[aria-expanded=true] span{visibility:hidden}.htrh .chev{font-style:normal;color:var(--mute);font-size:20px;transition:transform .2s}.htrh[aria-expanded=true] .chev{transform:rotate(90deg)}.htra{display:block;margin-top:10px;font-size:14px;color:var(--acc);text-decoration:none;text-align:right}.tagi{background:var(--sel);border-radius:12px}.tagi.on{box-shadow:0 0 0 2px var(--acc)}.tagi .tagh{display:flex;align-items:stretch}.tagi .tagh>button:first-child{flex:1}.tagi .more{flex:none;width:48px;border:0;background:none;color:var(--mute);font-size:20px}
 .tagi .tagh button small,.tagi .tsp{color:var(--ink);color:color-mix(in srgb,var(--mute) 70%,var(--ink))}.tagi .live{display:inline-block;font-size:11px;font-weight:700;color:var(--accInk);background:var(--acc);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
-.taga{display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 12px}.taga .btn{height:38px;font-size:14px;padding:0 14px}.taga .btn.arm{color:var(--acc);border-color:var(--acc);font-weight:700}.tagl .tagh>button:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;border:0;background:var(--sel);border-radius:12px;padding:10px 12px;font-size:15px;color:var(--ink)}
+.taga{display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 12px}.taga .btn{height:38px;font-size:14px;padding:0 14px}.taga .btn.arm{color:var(--acc);border-color:var(--acc);font-weight:700}.tagl .tagh>button:first-child{overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;border:0;background:var(--sel);border-radius:12px;padding:10px 12px;font-size:15px;color:var(--ink)}
 .tagl small{grid-column:1/-1;color:var(--mute);font-size:12px}.tagl b{font-variant-numeric:tabular-nums}
 .tripf{display:flex;gap:8px;margin-top:10px}.tripf .fld{flex:1}
 .tsum{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px}.tsum h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 4px;font-size:17px}.tsum h3 button{border:0;background:none;width:40px;height:40px;font-size:16px}
@@ -408,7 +405,7 @@ body.waitBook main>section[id^="v-"],body.waitBook nav,body.waitBook #note{displ
 .ai{display:inline-grid;place-items:center;flex:none;vertical-align:middle;color:#fff;overflow:hidden;background:var(--c);object-fit:cover;width:30px;height:30px;border-radius:9px}
 .ai svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .ai.s{width:15px;height:15px;border-radius:4px;margin:-2px 4px 0 0}.ai.s svg{width:11px;height:11px;stroke-width:2.4}
-.an{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.an{display:inline-flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
 .tx .a{text-align:right;font-weight:var(--nw);font-size:16px;white-space:nowrap}
 .tx .a small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
 .a.in{color:var(--grow)}.a.xf{color:var(--mute)}
@@ -470,7 +467,6 @@ body.waitBook main>section[id^="v-"],body.waitBook nav,body.waitBook #note{displ
 #sBarsSec h2{flex-wrap:wrap;align-items:center}
 #sAccMore{display:block;width:100%;min-height:44px;margin-top:6px}
 #sAcc.short>div:nth-child(n+4){display:none}
-#sAcc .an{overflow-wrap:anywhere}
 .stat-controls .seg button,#trChips button{min-height:44px}
 @media(max-width:360px){.stat-controls{gap:6px}.stat-controls button{font-size:14px}}
 </style>
@@ -589,7 +585,7 @@ body.waitBook main>section[id^="v-"],body.waitBook nav,body.waitBook #note{displ
 .plan-when input[type=checkbox]{margin:0;width:20px;height:20px;flex:none;accent-color:var(--grow)}
 #cbBody .edit-limit,#budgetAnnual .edit-limit{padding-top:6px;gap:8px;grid-template-columns:minmax(0,1fr) auto}
 #cbBody [data-cb],#budgetAnnual [data-cb],#bBody [data-b]{min-width:44px;min-height:44px}
-.bd .an{overflow-wrap:anywhere}.bd .ci{flex:none}
+.bd .ci{flex:none}
 .bd .h{align-items:center}.bd .pg{height:9px;margin:5px 0}
 .bd .plan-note{margin-top:5px}.bd{padding:9px 0}
 #budgetPeriod .seg button,.plan-options .seg button{min-height:44px}
@@ -864,7 +860,7 @@ select.fld{-webkit-appearance:none;appearance:none;padding-right:38px;background
 .connok{display:flex;justify-content:space-between;align-items:center;background:var(--sel);border-radius:12px;padding:6px 8px 6px 14px;font-size:15px;color:var(--grow);font-weight:700}
 .set .acr{border-bottom:1px solid var(--line)}.set .acr small{font-size:12px}.set .acr .ci svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.set .acr .ci{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;flex:none}
 #ruleList .acr{flex-wrap:wrap;gap:4px;padding:6px 0}
-#ruleList .an{min-width:125px;white-space:normal;overflow-wrap:anywhere}
+#ruleList .an{min-width:125px;white-space:normal}
 #ruleList button[data-re]{color:var(--acc);min-width:44px;min-height:44px}
 #ruleEdit{background:var(--card);border-radius:14px;padding:14px;border:1px solid var(--line)}
 #ruleEdit label{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}
@@ -981,7 +977,6 @@ select.fld{-webkit-appearance:none;appearance:none;padding-right:38px;background
 .icg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #addCat .crn{margin-bottom:8px}
 #ncColors.ccg{gap:10px;padding:2px}
-#catList .an{overflow-wrap:anywhere}
 #catList .acr button{flex:none}
 #catScrim .hint{line-height:1.6}
 #catScrim.quick .sheet{max-height:85dvh}
@@ -1559,7 +1554,9 @@ function fromServer(j,prev){prev=prev||{};const pend=LS.get('prefPend',null);
     for(const [cu,r] of Object.entries(table||{}))if(cu!=='TWD'&&r>0&&Number.isFinite(+r)&&at)rateHistory[cu]={r:+r,at}}
   // 共享分帳讀不到時留著上次讀到的那份。發起人的分帳表真的不在了，停止共享時就用這份搬回自己的帳本。
   const kept={};for(const t of j.trips||[])if(t.down&&t.owner){const rows=(prev.splits||[]).filter(x=>x.trip===t.id);kept[t.id]=rows.length?rows:prev.kept?.[t.id]||[]}
-  return {book:bookKey(''),kept,guardBase:cfg?.g?j.guardBase:undefined,tx:j.tx||[],accounts:normAcc(j),rates:j.rates||{TWD:1},rateHistory,categories:Array.isArray(j.categories)?j.categories:null,rules:Array.isArray(j.rules)?j.rules:[],splits:Array.isArray(j.splits)?j.splits:(prev.splits||[]),members:j.members&&typeof j.members==='object'?j.members:(prev.members||{}),backup:j.backup||prev.backup||{},trips:Array.isArray(j.trips)?j.trips:[],paused:Array.isArray(j.paused)?j.paused:[],prefs:{...(j.prefs||prev.prefs||{}),...(pend||{})},stock:j.stock&&Array.isArray(j.stock.v)?j.stock:(prev.stock||STOCK0),features:Array.isArray(j.features)?j.features:[],quotes:j.quotes||prev.quotes||null,trash:j.trash?(j.trash.book||j.trash.trips?.length?j.trash:null):prev.trash||null,missed:j.missed||null,at:Date.now()}}
+  // 這次讀不到的那一趟照樣列出上次讀到的，不讓它看起來像全部不見了。改個人帳時也才知道連到哪一筆分帳
+  const got=Array.isArray(j.splits)?j.splits:(prev.splits||[]),ids=new Set(got.map(x=>x.id)),unread=new Set((j.trips||[]).filter(t=>t.broken&&!t.waiting&&!t.conflict).map(t=>t.id));
+  return {book:bookKey(''),kept,guardBase:cfg?.g?j.guardBase:undefined,tx:j.tx||[],accounts:normAcc(j),rates:j.rates||{TWD:1},rateHistory,categories:Array.isArray(j.categories)?j.categories:null,rules:Array.isArray(j.rules)?j.rules:[],splits:unread.size?[...got,...(prev.splits||[]).filter(x=>unread.has(x.trip)&&!ids.has(x.id))]:got,members:j.members&&typeof j.members==='object'?j.members:(prev.members||{}),backup:j.backup||prev.backup||{},trips:Array.isArray(j.trips)?j.trips:[],paused:Array.isArray(j.paused)?j.paused:[],prefs:{...(j.prefs||prev.prefs||{}),...(pend||{})},stock:j.stock&&Array.isArray(j.stock.v)?j.stock:(prev.stock||STOCK0),features:Array.isArray(j.features)?j.features:[],quotes:j.quotes||prev.quotes||null,trash:j.trash?(j.trash.book||j.trash.trips?.length?j.trash:null):prev.trash||null,missed:j.missed||null,at:Date.now()}}
 const pendingIds=()=>new Set(outbox.filter(o=>o.op==='upsert').map(o=>o.tx.id));
 
 const GC=window.LEDGER_CONFIG||{};const gReady=!!(GC.api&&GC.clientId);
@@ -1730,6 +1727,9 @@ async function sendBatch(body,checkId,origin={...cfg}){
     if(stockDrafts().length!==drafts.length)throw new Error('儲存空間不足，待傳資料仍保留在手機');
     setTimeout(()=>{if(sameBook(origin)&&activeBook()&&stockDrafts().length)toast('股票有 '+stockDrafts().length+' 筆待確認','重新打開',()=>{if(sameBook(origin)&&activeBook()&&!st)openStock()})},300)}
   const doneIds=Array.isArray(j.done)?j.done.filter(id=>rejected.get(id)?.code!=='rename_blocked'):sent.filter(o=>!/^stock/.test(o.op)).map(o=>o.oid);
+  // 剛送出的共同花費先套進上次讀到的內容：這次讀不到共享分帳時，畫面才不會少一筆
+  if(sameBook(origin)&&(j.trips||[]).some(t=>t.broken)){const done=new Set(doneIds);
+    server={...server,splits:applyOps(server,sent.filter(o=>o.trip&&/^split/.test(o.op)&&done.has(o.oid)&&!rejected.has(o.oid)).map(o=>o.s?{...o,s:{...o.s,trip:o.trip}}:o)).splits}}
   dropOps(doneIds);if(!outbox.length)batchCap=Infinity;await markSent(doneIds);
   confirmTripWrites(sent,j,rejected,origin);
   return j}
@@ -2215,7 +2215,8 @@ function pie(byCat,label){
   if(!tot)return `<p class="empty">這段期間還沒有${label}</p>`;
   const C=2*Math.PI*70;let off=0;
   const cc=statColors(e);
-  const arcs=e.map(([k,v])=>{const len=v/tot*C;const s=`<circle cx="100" cy="100" r="70" fill="none" stroke="${cc[k]}" stroke-width="34" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)"/>`;off+=len;return s}).join('');
+  // 不到萬分之一的一小片看不到，瀏覽器卻會畫成一塊歪掉的顏色，所以不畫；下方清單照列
+  const arcs=e.map(([k,v])=>{const len=v/tot*C;const s=len<.05?'':`<circle cx="100" cy="100" r="70" fill="none" stroke="${cc[k]}" stroke-width="34" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)"/>`;off+=len;return s}).join('');
   const leg=e.map(([k,v])=>`<li data-stat-cat="${esc(k)}"><i style="background:${cc[k]}"></i><span>${esc(k)}</span><b class="num">${money(v)}</b><span class="p num">${(v/tot*100).toFixed(1)}%</span></li>`).join('');
   return `<div class="pie"><svg viewBox="0 0 200 200" style="pointer-events:none" role="img" aria-label="${label}分類圓餅圖">${arcs}<text x="100" y="94" text-anchor="middle" font-size="13" fill="currentColor" opacity=".6">總${label}</text><text x="100" y="118" text-anchor="middle" font-size="${Math.min(22,Math.floor(177/money(net).length))}" fill="currentColor" style="font-family:var(--nf);font-weight:var(--nw)">${money(net)}</text></svg><ul class="leg">${leg}</ul>${ref?`<p class="hint" style="margin:6px 0 0">已扣掉${income?'負收入':'退款'} ${money(-ref)}（${neg.map(([k])=>esc(k)).join('、')}），圓餅只顯示正數，比例以 ${money(tot)} 計算</p>`:''}</div>`;
 }
@@ -2428,9 +2429,9 @@ function confirmTripWrites(sent,j,rejected,origin){
 }
 function spSyncStatus(){
   const bar=$('spSync'),st=tripBy(spTag),saving=pendingTripWrite(spTag);
-  const problem=!!(lastErr||st?.broken||ledgerGuard()||!activeBook());
+  const problem=!!(lastErr||st?.broken||ledgerGuard()||!activeBook()),old=st?.broken&&!st.waiting&&splits.some(x=>x.tag===spTag)?'先顯示上次同步的內容。':'';
   const msg=!(st||saving)?'':syncing?(saving?'同步中…':'正在更新分帳…'):
-    ledgerGuard()?'同步已暫停，請先檢查帳本。':problem?(saving?'已存手機，待同步':st?.down?st.broken+'。新的共同花費會先留在你的帳本，恢復後自動送出。':'分帳尚未更新，請重新同步。'):saving?'待同步':'';
+    ledgerGuard()?'同步已暫停，請先檢查帳本。':problem?(saving?'已存手機，待同步':st?.down?st.broken+'。'+old+'新的共同花費會先留在你的帳本，恢復後自動送出。':'分帳尚未更新，'+(old||'請重新同步。')):saving?'待同步':'';
   // 和自動記帳相同的支出先不列入分帳，在這裡也能直接核對。
   const held=!msg&&!syncing&&txConflicts().some(c=>c.linked?.some(o=>o.s?.tag===spTag)),action=bar.querySelector('button');
   bar.hidden=!msg&&!held;bar.querySelector('span').textContent=held?'有一筆支出等你核對，核對後才會列入分帳。':msg;
@@ -2582,7 +2583,7 @@ function shareHtml(){const t=tripBy(spTag);
   if(!t&&(server.paused||[]).includes(spTag))return `<button type="button" class="shl" id="shOpen"><span class="pz" aria-hidden="true"><i></i><i></i></span><span><b>已暫停共享</b><small>旅伴現在看不到這趟分帳</small></span><i>${spShareOpen?'⌃':'›'}</i></button>${spShareOpen?`<div class="spcard shp"><p class="hint" style="margin:0 0 10px">恢復後還是用同一個邀請連結、同一批旅伴，之前加入的人不用重新加入就又看得到。暫停期間你記的分帳也會一起同步過去。</p><button type="button" class="btn pri" id="shResume" style="width:100%">恢復共享</button></div>`:''}`;
   if(!t){return `<button type="button" class="shl" id="shOpen"><span>🔗</span><span><b>邀請旅伴一起記</b><small>各用自己的手機，共同花費只要記一次</small></span><i>${spShareOpen?'⌃':'›'}</i></button>${spShareOpen?`<div class="spcard shp"><p class="hint" style="margin:0 0 8px">會在你的雲端硬碟建立一份「Maneki Neko 分帳・${esc(spTag)}」，旅伴打開邀請連結、用自己的 Google 帳戶登入就能加入。他們只看得到這趟旅行的分帳，看不到你的個人帳。</p><label class="lbl" for="shName" style="margin:0 0 4px">旅伴看到的你叫什麼</label><form id="shForm" class="tripf" style="margin:0"><input class="fld" id="shName" maxlength="12" value="${esc((LS.get('myName','')||(cfg.email||'').split('@')[0]).slice(0,12))}"><button class="btn pri" style="flex:none">建立邀請連結</button></form></div>`:''}`}
   const joined=t.people.filter(p=>p.joined).map(p=>p.name);
-  const url=shareUrl(t);return `<button type="button" class="shl on" id="shOpen"><span>🔗</span><span><b>共享中${t.owner?'':'（'+esc(t.ownerEmail)+' 發起）'}</b><small>${joined.length?esc(joined.join('、'))+' 已加入':'還沒有旅伴加入，把邀請連結傳給他們'}</small></span><i>${spShareOpen?'⌃':'›'}</i></button>${t.broken?`<p class="hint" style="color:var(--acc)">暫時讀不到共享分帳（${esc(t.broken)}）</p>`:''}${spShareOpen?`<div class="spcard shp">
+  const url=shareUrl(t);return `<button type="button" class="shl on" id="shOpen"><span>🔗</span><span><b>共享中${t.owner?'':'（'+esc(t.ownerEmail)+' 發起）'}</b><small>${joined.length?esc(joined.join('、'))+' 已加入':'還沒有旅伴加入，把邀請連結傳給他們'}</small></span><i>${spShareOpen?'⌃':'›'}</i></button>${t.broken?`<p class="hint" style="color:var(--acc)">暫時${t.waiting?'不能更新':'讀不到'}共享分帳（${esc(t.broken)}）</p>`:''}${spShareOpen?`<div class="spcard shp">
     <p class="hint" style="margin:0 0 8px">你在這趟旅行叫「${esc(t.me)}」。把邀請連結傳給還沒加入的旅伴，他們打開後用自己的 Google 帳戶登入、選自己的名字就加入了。</p>
     <label class="lbl" for="shUrl" style="margin:0 0 4px">邀請連結</label><div class="shlink"><input id="shUrl" readonly value="${esc(url)}" aria-label="邀請連結"><button type="button" class="btn pri" id="shCopy">${shCopied?'✓ 已複製':'複製'}</button></div>
     ${navigator.share||t.owner?`<div class="shrow">${navigator.share?`<button type="button" class="btn" id="shSend"${t.owner?'':' style="grid-column:1/-1"'}>傳給旅伴…</button>`:''}${t.owner?`<a class="btn" href="${esc(t.sheetUrl)}" target="_blank" rel="noopener"${navigator.share?'':' style="grid-column:1/-1"'}>打開分帳表</a>`:''}</div>`:''}
@@ -2616,7 +2617,7 @@ async function tripCall(body,ok){
     if(!sameBook(origin)||!activeBook())return null;
     requireCheck();
     server=fromServer(j,server);LS.set('cache',server);rebuild();if(j.warn)toast(j.warn);else if(ok)toast(ok);return j}
-  catch(e){if(e.code==='switched')return null;if(e.code==='trip_changed')checkJoin();toast(e.code==='bad_action'?'登入伺服器還是舊版：請先把新的 worker.js 部署到 Cloudflare':'沒有成功：'+e.message);return null}}
+  catch(e){if(e.code==='switched')return null;if(e.code==='trip_changed')checkJoin();toast(e.code==='bad_action'?'登入伺服器還是舊版：請先把新的 worker.js 部署到 Cloudflare':'沒有成功：'+e.message);if(e.code==='already')sync();return null}}
 $('spPayerC').addEventListener('click',e=>{const b=e.target.closest('[data-py]');if(!b)return;$('spPayer').value=b.dataset.py;drawSplit()});
 const spFields=['spItem','spAmt','spDate','spCur','spAccount','spForeignAmt'];
 const spInputs=()=>Object.fromEntries([...$('spCustom').querySelectorAll('input')].map(i=>[i.dataset.cu,i.value]));
@@ -2629,7 +2630,7 @@ function spReset(){
   delete $('spForeignAmt').dataset.debit;
   $('spPayer').innerHTML=$('spCustom').innerHTML='';
   for(const id of spFields)$(id).value='';
-  $('spDate').value=todayStr();$('spCur').value='TWD';$('spAccount').innerHTML='';
+  delete $('spDate').dataset.picked;$('spDate').value=todayStr();$('spCur').value='TWD';$('spAccount').innerHTML='';
 }
 function spCheckAccount(saved,cur){
   const acc=$('spAccount');
@@ -2729,7 +2730,7 @@ $('spForm').addEventListener('input',e=>{
   }
   spPreview();
 });
-$('spForm').addEventListener('change',e=>{if(e.target.tagName==='SELECT')spPreview()});
+$('spForm').addEventListener('change',e=>{if(e.target.tagName==='SELECT')spPreview();if(e.target.id==='spDate')e.target.dataset.picked='1'});
 $('spAddBtn').onclick=()=>{
   const d=tripDrafts.get(spKey());
   spReset();$('spForm').hidden=false;drawSplit();
@@ -3416,7 +3417,8 @@ function spLine(tag){
   if(c.missing)return `<button type="button" class="tsp" data-tsplit="${esc(tag)}"><span>旅伴分帳</span><span>待補匯率</span><i>›</i></button>`;
   return `<button type="button" class="tsp" data-tsplit="${esc(tag)}"><span>旅伴分帳</span><span class="${n>0.5?'pos':n<-0.5?'neg':''}">${n>0.5?'大家要還你 '+money(n):n<-0.5?'你要還 '+k.map(x=>esc(x.to)).join('、')+' '+money(-n):c.pay.length?'我已結清':'已結清'}</span><i>›</i></button>`}
 function retag(from,to){const ops=[];
-  for(const t of tx)if(tagsOf(t).includes(from)){let n=String(t.note||'').replace(TAGRE,(s,g)=>g===from?'':s).trim();if(to&&!tagsOf({note:n}).includes(to))n=(n?n+' ':'')+'#'+to;ops.push({op:'upsert',tx:{...t,note:n}})}
+  // 改名留在原來的位置；拿掉標籤時，前後的空白也一起收好
+  for(const t of tx)if(tagsOf(t).includes(from)){const put=to&&!tagsOf(t).includes(to),n=String(t.note||'').replace(TAGRE,(s,g)=>g!==from?s:put?'#'+to:'');ops.push({op:'upsert',tx:{...t,note:put?n:n.replace(/ {2,}/g,' ').trim()}})}
   const count=ops.length;
   // Store all parts of a trip change together. If the device is full,
   // leave the tag, its members and the associated expenses untouched.
@@ -5223,6 +5225,7 @@ function renderBudget(s){
 
 // ---------- events ----------
 function setView(v){
+  followMonth();
   if(!$('statDialog').hidden)closeStatChoices();
   const back=view==='list'&&v==='stats'&&statsBack;
   if(back){Y=back.Y;M=back.M}
@@ -5262,7 +5265,9 @@ document.addEventListener('click',e=>{const r=e.target.closest('.tx');if(r&&r.da
  document.addEventListener('touchmove',e=>{if(!el)return;const x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;if(!on){if(Math.abs(x)>12&&Math.abs(x)>Math.abs(y)*1.4)on=true;else if(Math.abs(y)>10){el=null;return}else return}
    dx=Math.min(0,x);el.style.transition='none';el.style.transform=`translateX(${dx}px)`;el.previousElementSibling.style.opacity=Math.min(1,-dx/90)},{passive:true});
  document.addEventListener('touchend',()=>{if(!el)return;const r=el;el=null;if(!on)return;swipedAt=Date.now();r.style.transition='transform .18s';
-   if(dx<-90){r.style.transform='translateX(-100%)';setTimeout(()=>delTx(r.dataset.id),160)}else{r.style.transform='';r.previousElementSibling.style.opacity=0}});}
+   if(dx<-90){r.style.transform='translateX(-100%)';setTimeout(()=>delTx(r.dataset.id),160)}else{r.style.transform='';r.previousElementSibling.style.opacity=0}});
+ // 滑到一半被系統打斷（來電、拉下通知中心）：放回原位，不當成刪除
+ document.addEventListener('touchcancel',()=>{if(el&&on){el.style.transition='transform .18s';el.style.transform='';el.previousElementSibling.style.opacity=0}el=null});}
 $('bBody').addEventListener('click',e=>{const del=e.target.closest('[data-bremove]');if(del){budgetAction(del.form,false,true);return}
   const b=e.target.closest('[data-b]');if(b){editBudget=editBudget===b.dataset.b?null:b.dataset.b;renderBudget();
     $('bBody').querySelector('[data-bf] input')?.select()}});
@@ -6898,26 +6903,32 @@ $('jnBody').addEventListener('click',async e=>{
 $('jnBody').addEventListener('input',e=>{if(e.target.id==='jnName'&&e.target.value){jnPick='';$('jnNames')&&$('jnNames').querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed','false'))}});
 
 // 手機在背景時可能暫停計時器，回到首頁時再確認日期。
-let homeDay=todayStr(),dayTimer;
-function checkHomeDay(){
+// 跨月時還停在剛過完的那個月：手機醒來或換到別頁，就換成新的月份。正在看著的畫面不動，自己翻到別的月份也不動。
+var homeDay,dayTimer,endedMonth;
+function followMonth(){
+  if(endedMonth&&ym()===endedMonth){const n=new Date();Y=n.getFullYear();M=n.getMonth()+1;fday=null}
+  endedMonth=''}
+function checkHomeDay(woke){
   clearTimeout(dayTimer);
   const n=new Date(),d=ymd(n);
   dayTimer=setTimeout(checkHomeDay,Math.max(250,new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n+100));
   if(homeDay===d)return;
-  const follow=ym()===homeDay.slice(0,7);
-  homeDay=d;expandedDay='';advanceEntryDay(d);
-  if(view!=='home'){render();return}
-  if(follow&&ym()!==d.slice(0,7)){Y=n.getFullYear();M=n.getMonth()+1;fday=null}
+  if(ym()===homeDay.slice(0,7)&&d.slice(0,7)!==ym())endedMonth=ym();
+  advanceEntryDay(d);
+  if(!$('spForm').hidden&&!$('splitScrim').hidden&&$('spDate').value===homeDay&&!$('spDate').dataset.picked)$('spDate').value=d;
+  homeDay=d;expandedDay='';
+  if(view==='home'||woke===true)followMonth();
   render()}
+homeDay=todayStr();
 // ---------- start ----------
 setView(location.hash.slice(1)||'home');
 rebuild();
 if(invitation){checkJoin();if(cfg)sync()}else if(!cfg||cfg.g&&!cfg.sheet)openSettings();else sync();
 addEventListener('online',refreshVisibleBook);
 checkHomeDay();scheduleStockPoll();
-addEventListener('pageshow',e=>{checkHomeDay();scheduleStockPoll();if(e.persisted&&!document.hidden)refreshVisibleBook();else advanceStockDay()});
+addEventListener('pageshow',e=>{checkHomeDay(true);scheduleStockPoll();if(e.persisted&&!document.hidden)refreshVisibleBook();else advanceStockDay()});
 addEventListener('hashchange',()=>{if(view==='budget'&&bmode==='bal')pollStocks(stockPeriod)});
-document.addEventListener('visibilitychange',()=>{scheduleStockPoll();if(document.visibilityState==='visible'){checkHomeDay();refreshVisibleBook()}});
+document.addEventListener('visibilitychange',()=>{scheduleStockPoll();if(document.visibilityState==='visible'){checkHomeDay(true);refreshVisibleBook()}});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 if(!window.matchMedia('(display-mode: standalone)').matches&&!navigator.standalone)document.body.classList.add('frame');
 if(cfg&&cfg.g&&gReady)setTimeout(async()=>{if(!cfg?.g||creatingBook||cfg.sheet&&cfg.quick)return;try{const me=await api({action:'me'});if(creatingBook)return;
