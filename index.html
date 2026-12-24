@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v116">
+<meta name="build" content="ledger-v117">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -746,7 +746,7 @@ select.fld{-webkit-appearance:none;appearance:none;padding-right:38px;background
       <label class="lbl" for="fFee">手續費（沒有就留 0）</label><input class="fld num" id="fFee" inputmode="decimal" placeholder="0" aria-describedby="feeError"><p id="feeError" class="hint" role="alert" hidden></p>
       <p class="hint" id="transferHint">轉帳本金不算支出，手續費算轉出帳戶的支出。</p>
     </div>
-    <div class="dn"><button type="button" class="dbtn" id="dateBtn" aria-expanded="false" aria-controls="gDate">今天</button><input class="fld" id="fNote" placeholder="店家／備註（選填）" aria-label="店家／備註"></div>
+    <div class="dn"><button type="button" class="dbtn" id="dateBtn" aria-expanded="false" aria-controls="gDate">今天</button><input class="fld" id="fNote" maxlength="1000" placeholder="店家／備註（選填）" aria-label="店家／備註"></div>
     <div id="gDate" hidden><div class="drow"><input class="fld" type="date" id="fDate" aria-label="日期"><button type="button" class="dq" data-dq="0">今天</button><button type="button" class="dq" data-dq="1">昨天</button></div></div>
     <p id="billBackfill" class="hint" hidden></p>
     <label id="billIncludeRow" class="tg" hidden><input type="checkbox" id="billIncluded"> <span id="billIncludeText">這筆已包含在當天核對的帳單裡</span></label>
@@ -1654,7 +1654,7 @@ async function sendBatch(body,checkId,origin={...cfg}){
   if(sent.some(o=>('plan' in o||o.op==='categoryRename')&&!rejected.has(o.oid)&&
     (!j.features?.includes('budgetPlans')||!j.done?.includes(o.oid))))throw new Error('預算設定尚未確認，請稍後再同步');
   // 補登要沿用共同帳的還款編號。若帳戶失效，直接回到待入帳卡片再選，不另建一般收支草稿。
-  const declined=sent.filter(op=>!op.settlementRef&&['tx_account_changed','tx_conflict','pay_conflict'].includes(rejected.get(op.oid)?.code));
+  const declined=sent.filter(op=>!op.settlementRef&&(['tx_account_changed','tx_conflict','pay_conflict'].includes(rejected.get(op.oid)?.code)||op.op==='upsert'&&rejected.get(op.oid)?.code==='bad_op'));
   if(declined.length){
     const list=txConflicts();
     for(const op of declined){
@@ -1706,7 +1706,7 @@ let syncP=null,oldSrv=false,retryTimer=null,retryCount=0;
 // Re-read the same durable outbox (including its original ids) on retry.
 function retryPending(origin,error){
   if(!origin.g||!sameBook(origin)||!activeBook()||ledgerGuard()||needLogin||!readyPending().length||
-    !(error.message==='無法連線'||/^HTTP (408|429|5\d\d)$/.test(error.message)))return;
+    !(error.message==='無法連線'||/^HTTP (408|429|5\d\d)$/.test(error.message)||/^(server|google_(429|5\d\d))$/.test(error.code)))return;
   clearTimeout(retryTimer);
   const delay=Math.min(120000,4000*2**Math.min(retryCount++,5));
   retryTimer=setTimeout(()=>{
@@ -2333,7 +2333,7 @@ function spSyncStatus(){
   const bar=$('spSync'),st=tripBy(spTag),saving=pendingTripWrite(spTag);
   const problem=!!(lastErr||st?.broken||ledgerGuard()||!activeBook());
   const msg=!(st||saving)?'':syncing?(saving?'同步中…':'正在更新分帳…'):
-    ledgerGuard()?'同步已暫停，請先檢查帳本。':problem?(saving?'已存手機，待同步':'分帳尚未更新，請重新同步。'):saving?'待同步':'';
+    ledgerGuard()?'同步已暫停，請先檢查帳本。':problem?(saving?'已存手機，待同步':st?.down?st.broken+'。新的共同花費會先留在你的帳本，恢復後自動送出。':'分帳尚未更新，請重新同步。'):saving?'待同步':'';
   // 和自動記帳相同的支出先不列入分帳，在這裡也能直接核對。
   const held=!msg&&!syncing&&txConflicts().some(c=>c.linked?.some(o=>o.s?.tag===spTag)),action=bar.querySelector('button');
   bar.hidden=!msg&&!held;bar.querySelector('span').textContent=held?'有一筆支出等你核對，核對後才會列入分帳。':msg;
