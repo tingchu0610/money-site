@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v127">
+<meta name="build" content="ledger-v128">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -6495,13 +6495,16 @@ function compareTxChanges(item){
   const check=bill&&cardCheckAt(accInfo(name)),id=check&&check.day===proposed.date?check.id:'';
   $('txBillRow').hidden=!bill||!id;
   if(bill){
-    $('txWhy').textContent=id?'帳單有更新，請確認這筆是否已包含。':'帳單有更新，這筆尚未記入。';
+    const duplicate=pay&&card?.matches.length>0;
+    $('txWhy').textContent=duplicate?'同一天已有相同金額的繳款。這筆還沒記入。':pay?
+      (id?'請確認這筆繳款是否已包含在更新後的帳單裡。':'帳單或繳款有變動，這筆尚未記入。'):
+      id?'帳單有更新，請確認這筆是否已包含。':'帳單有更新，這筆尚未記入。';
     const balance=balances()[name]||0;
     const label=v=>(v>0?'溢繳 ':'欠款 ')+fxAmt(Math.abs(v),curOf(name));
     $('txCurrent').textContent=pay?paymentStatus(name,card):name+' · '+label(balance);
     $('txMineLabel').textContent=item.linked?.some(o=>o.op==='split')?'待記入的分帳支出':item.linked?.some(o=>o.op==='rule')?'待記入的固定收支':'待記入的紀錄';
-    $('txKeep').textContent='略過這筆';
-    $('txApply').textContent=pay&&card?.matches.length?'另記一筆':'確認記入';
+    $('txKeep').textContent=duplicate?'不再記帳':'略過這筆';
+    $('txApply').textContent=duplicate?'另記一筆':'確認記入';
     box.checked=!!id&&item.bill.included;
     box.onchange=()=>$('txBillPreview').textContent='儲存後'+label(balance+(box.checked?0:pay?transferIn(proposed):-proposed.amt));
     if(id)box.onchange();

@@ -1,5 +1,5 @@
 // Maneki Neko service worker：讓 App 離線或訊號不好時也能馬上打開
-const VERSION = 'ledger-v127';
+const VERSION = 'ledger-v128';
 const FONTS = 'ledger-fonts';   // 字型不跟著版本清掉，App 更新後不必重新下載
 const SLOW = 1000;              // 手機裡已經有存好的內容時，最多等網路這麼久（毫秒）
 const SHELL = ['./index.html', './config.js', './manifest.webmanifest', './icons/favicon-64.png', './icons/icon-192.png', './icons/icon-dark-192.png', './icons/apple-touch-icon.png'];
