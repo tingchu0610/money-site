@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v128">
+<meta name="build" content="ledger-v129">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -452,7 +452,7 @@ body.waitBook main>section[id^="v-"],body.waitBook nav,body.waitBook #note{displ
     </div>
     <details id="aMore"><summary>日期與金額</summary>
     <div class="filter-pair dates"><label>開始日期<input class="fld" aria-label="開始日期" id="aFrom" type="date"></label><label>結束日期<input class="fld" aria-label="結束日期" id="aTo" type="date"></label></div>
-    <label>金額<span><input class="fld num" id="aMin" inputmode="numeric" placeholder="最少" aria-label="最低金額"> – <input class="fld num" id="aMax" inputmode="numeric" placeholder="最多" aria-label="最高金額"></span></label>
+    <label>台幣<span><input class="fld num" id="aMin" inputmode="decimal" placeholder="最少" aria-label="最低金額"> – <input class="fld num" id="aMax" inputmode="decimal" placeholder="最多" aria-label="最高金額"></span></label>
     </details>
     <p id="rangeError" role="alert" hidden></p>
   </form>
@@ -1710,7 +1710,7 @@ let colorMigDone=false;function colorMig(){if(ledgerGuard()||colorMigDone||!serv
   const ops=cats.filter(c=>c.kind==='out').map((c,i)=>c.color==null||c.color===''?{op:'category',name:c.name,kind:'out',color:i%n}:null).filter(Boolean);
   if(ops.length)setTimeout(()=>addOps(ops),0)}
 function freeColor(){const n=(THEMES[curTheme]||THEMES.muji).pal.length,used=new Set(cats.filter(c=>c.kind==='out'&&c.color!=null).map(c=>c.color));for(let i=0;i<n;i++)if(!used.has(i))return i;return cats.filter(c=>c.kind==='out').length%n}
-function fromServer(j,prev){prev=prev||{};const pend=LS.get('prefPend',null);
+function fromServer(j,prev){prev=prev||{};const pend=prefValues(LS.get('prefPend',null));
   // 帳本內只留最後一次有效匯率與取得時間。僅供估算餘額，不套入新交易。
   const rateHistory={...(prev.rateHistory||{})};
   for(const [table,at] of [[prev.rates,prev.at],[j.rates,Date.now()]]){
@@ -1825,6 +1825,82 @@ function firstPart(ops){
   }
   return ops.filter(o=>part.has(o.oid))
 }
+// 同一筆離線新增被退回後，後續修改也會一起被擋。只有確認雲端仍缺這一筆才合併，
+// 保留第一個攔截原因、最後修改的內容與對帳選擇，不能用在既有紀錄的多人衝突。
+function heldNewEntries(declined,rows,list){
+  const groups=new Map();
+  if(!Array.isArray(rows))return groups;
+  const posted=new Set(rows.map(t=>t.id));
+  for(const op of declined){
+    const id=op.tx?.id||op.id;
+    if(!id||posted.has(id)||op.repeatBackfill||op.ruleTick||!['upsert','delete'].includes(op.op))continue;
+    if(!groups.has(id)&&op.op==='upsert'){
+      // 前一小批可能只傳到新增，後面還有手機上的修改。
+      const prior=list.find(x=>x.queuedNew&&x.tx.id===id);
+      if(prior||op.baseTx===null)groups.set(id,{first:op,prior,choice:prior?.bill})
+    }
+    const g=groups.get(id);
+    if(!g)continue;
+    g.last=op;
+    g.choice=op.coverageCheck||op.editedCardCheck||op.newCardCheck||g.choice
+  }
+  return groups
+}
+// 未入帳前的共同花費和固定收支都尚未建立。重送要沿用新增時的前提，套用最後一次的修改。
+function heldEntryLinks(links,entry,existing=false){
+  const result=new Map();
+  for(const op of links){
+    if(op.op==='splitDelete'){result.delete('s:'+op.id);continue}
+    if(op.op==='split'){
+      if(entry.kind!=='out'||!(entry.amt>0)||!tagsOf(entry).includes(op.s.tag))continue;
+      const key='s:'+op.s.id,first=result.get(key)||op;
+      // 原始私人消費本身也沒寫入，不能再要求試算表有可沿用的那一列。
+      const {reuseExpense,editBase,updateOnly,...add}=first;
+      result.set(key,{...(existing?first:add),s:op.s})
+    }else if(op.op==='rule'){
+      const key='r:'+op.rule.id;
+      result.set(key,{...(result.get(key)||op),rule:op.rule})
+    }else result.set(op.oid,op)
+  }
+  return [...result.values()]
+}
+// 已入帳的交易只合併由同一版草稿接續修改的內容。不同裝置各自修改時仍分開比較。
+function priorCardEdit(list,op){
+  if(op.op==='upsert'&&op.undoOf&&op.baseTx===null){
+    return list.findLast(x=>x.pendingCardEdit&&x.remove&&x.oid===op.undoOf&&x.tx.id===op.tx.id)
+  }
+  if(!op.baseTx||!['upsert','delete'].includes(op.op))return null;
+  const prev=list.findLast(x=>x.pendingCardEdit&&!x.remove&&x.tx.id===op.baseTx.id);
+  return prev&&Object.keys({...prev.tx,...op.baseTx}).every(k=>prev.tx[k]===op.baseTx[k])?prev:null
+}
+function foldHeldCardEdit(list,op,links,accounts){
+  const prev=priorCardEdit(list,op);
+  if(!prev)return false;
+  prev.oid=op.oid;
+  if(prev.remove){
+    // 上一次被擋住的刪除從未寫入。復原只撤掉刪除意圖，不在共同帳再建立一次。
+    prev.remove=false;
+    prev.linked=prev.beforeDelete||[];
+    delete prev.beforeDelete;
+    return true
+  }
+  if(op.op==='delete'){
+    prev.remove=true;
+    prev.beforeDelete=prev.linked||[];
+    prev.linked=links;
+    return true
+  }
+  const target=op.tx.kind==='xfer'?op.tx.to:op.tx.acc;
+  if(['out','xfer'].includes(op.tx.kind)&&accounts?.some(a=>a.name===target&&a.group==='信用卡')){
+    const checked=op.coverageCheck||op.editedCardCheck||prev.cardEdit;
+    prev.cardEdit={included:!!checked?.included}
+  }else{
+    delete prev.cardEdit;prev.msg='這筆修改還沒儲存，請核對付款方式和金額。'
+  }
+  if(op.tx)prev.tx=op.tx;
+  prev.linked=heldEntryLinks([...(prev.linked||[]),...links],prev.tx,true);
+  return true
+}
 async function sendBatch(body,checkId,origin={...cfg}){
   if(navigator.locks&&!sendBatch.inLock)return navigator.locks.request('maneki-sync',async()=>{sendBatch.inLock=true;try{return await sendBatch(body,checkId,origin)}finally{sendBatch.inLock=false}});   // 同一台的兩個分頁不同時上傳
   if(!sameBook(origin)||!activeBook())throw Object.assign(new Error('帳號已切換'),{code:'switched'});
@@ -1837,8 +1913,17 @@ async function sendBatch(body,checkId,origin={...cfg}){
   // 等候另一個分頁上傳期間，對方可能已經傳完。
   if(!ready.length&&body.action==='batch')return api({action:'list',sheet:cfg.g?cfg.sheet:undefined},checkId);
   const sent=body.action==='batch'?firstPart(ready):ready;
+  // 上批退回後不單獨套用後面的金額或備註，由同一個核對畫面一併處理。
+  const waiting=txConflicts();
+  // 復原與刪除可能分兩批送出。若新紀錄本身還沒通過核對，兩步都不能先寫入。
+  const restores=new Set(ready.filter(o=>o.undoOf).map(o=>o.undoOf));
+  const waitingNew=new Set(waiting.filter(x=>x.queuedNew).map(x=>x.tx.id));
+  const uploads=waiting.length?sent.map(o=>{
+    const undoPair=waitingNew.has(o.tx?.id||o.id)&&(o.undoOf||restores.has(o.oid));
+    return undoPair||priorCardEdit(waiting,o)?{...o,awaitCardEdit:true}:o
+  }):sent;
   let j;
-  try{j=await api({...body,supportsTxReview:true,supportsTxMerge:true,ops:sent,sheet:cfg.g?cfg.sheet:undefined},checkId)}
+  try{j=await api({...body,supportsTxReview:true,supportsTxMerge:true,ops:uploads,sheet:cfg.g?cfg.sheet:undefined},checkId)}
   catch(e){if(e.code==='server'&&body.action==='batch'&&sent.length>SMALL_BATCH)batchCap=Math.max(SMALL_BATCH,Math.ceil(sent.length/2));throw e}
   // 舊伺服器沒回 done：一般紀錄照舊移除，股票的不當成成功（留著，等新伺服器確認）
   oldSrv=!Array.isArray(j.done);
@@ -1858,23 +1943,64 @@ async function sendBatch(body,checkId,origin={...cfg}){
   // 補登要沿用共同帳的還款編號。若帳戶失效，直接回到待入帳卡片再選，不另建一般收支草稿。
   // 對帳變更只問一次。跟著這筆建立的固定收支與補記，等同一次確認再送。
   const heldBills=new Set(sent.filter(o=>o.newCardCheck&&(rejected.get(o.oid)?.cardMoved||rejected.get(o.oid)?.code==='pay_conflict')).map(o=>o.tx.id));
-  const declined=sent.filter(op=>!heldBills.has(op.sourceTx)&&!op.settlementRef&&!op.advanceRef&&(['tx_account_changed','tx_conflict','pay_conflict'].includes(rejected.get(op.oid)?.code)||op.op==='upsert'&&rejected.get(op.oid)?.code==='bad_op'));
-  if(declined.length){
-    const list=txConflicts();
-    for(const op of declined){
+  const priorList=txConflicts();
+  // 重選已刪除的帳戶或分類時，一併重送這筆未成功建立的每月規則與勾選過的補記。
+  const heldSources=new Set(heldBills);
+  for(const op of uploads)if(rejected.get(op.oid)?.cardEdit||op.awaitCardEdit)heldSources.add(op.tx?.id||op.id);
+  for(const item of priorList)if(item.queuedNew&&item.linked?.some(x=>x.op==='rule'))heldSources.add(item.tx.id);
+  for(const o of sent)if(o.op==='upsert'&&o.baseTx===null&&!o.repeatBackfill&&!o.ruleTick&&
+    rejected.get(o.oid)?.code==='tx_account_changed')heldSources.add(o.tx.id);
+  const pendingNew=new Set([...waitingNew,...sent.filter(o=>o.op==='upsert'&&o.baseTx===null&&!o.undoOf&&
+    rejected.has(o.oid)&&j.tx&&!j.tx.some(t=>t.id===o.tx.id)).map(o=>o.tx.id)]);
+  const ignoreUndo=new Set();
+  for(const op of sent){
+    if(op.op==='delete'&&pendingNew.has(op.id)&&restores.has(op.oid))ignoreUndo.add(op.oid);
+    if(op.op==='splitDelete'&&pendingNew.has(op.linkTx)&&op.undoCode&&ready.some(x=>x.restore===op.undoCode))
+      ignoreUndo.add(op.oid)
+  }
+  const declined=sent.filter(op=>!ignoreUndo.has(op.oid)&&!heldSources.has(op.sourceTx)&&!op.settlementRef&&!op.advanceRef&&(['tx_account_changed','tx_conflict','pay_conflict'].includes(rejected.get(op.oid)?.code)||op.op==='upsert'&&rejected.get(op.oid)?.code==='bad_op'));
+  const removed=new Set(sent.filter(o=>o.op==='delete'&&!ignoreUndo.has(o.oid)&&!rejected.has(o.oid)&&j.done?.includes(o.oid)&&
+    Array.isArray(j.tx)&&!j.tx.some(t=>t.id===o.id)).map(o=>o.id));
+  const list=priorList.filter(x=>!x.queuedNew||!removed.has(x.tx.id));
+  if(declined.length||list.length!==priorList.length){
+    // 既有紀錄的修改、刪除及復原各自帶著分帳，不能把同一 ID 每次修改的分帳混在一起。
+    const linkedByEdit=new Map(),edits=new Map();
+    for(const item of sent){
+      if(item.op==='upsert'||item.op==='delete'){
+        const linked=[];edits.set(item.tx?.id||item.id,linked);linkedByEdit.set(item.oid,linked)
+      }else if(item.linkTx||heldSources.has(item.sourceTx)&&rejected.has(item.oid)){
+        edits.get(item.linkTx||item.sourceTx)?.push(item)
+      }
+    }
+    const groups=heldNewEntries(declined,j.tx,list);
+    for(const original of declined){
+      const group=groups.get(original.tx?.id||original.id);
+      if(group&&(group.first!==original||group.last.op==='delete'))continue;
+      const op=group?{...original,tx:group.last.tx}:original;
       if(list.some(x=>x.oid===op.oid))continue;
       const r=rejected.get(op.oid),id=op.tx?.id||op.id;
-      const bill=heldBills.has(id)&&op.newCardCheck;
-      const linked=sent.filter(x=>x.linkTx===id||bill&&x.sourceTx===id&&rejected.has(x.oid));
+      const prior=group?.prior,held=heldBills.has(id)||prior?.bill,target=op.tx?.kind==='xfer'?op.tx.to:op.tx?.acc;
+      const bill=held&&(!group||j.accounts?.some(a=>a.name===target&&a.group==='信用卡'))&&(group?.choice||op.newCardCheck);
+      const links=!group&&(r.cardEdit||priorCardEdit(list,op))?linkedByEdit.get(op.oid)||[]:
+        sent.filter(x=>!ignoreUndo.has(x.oid)&&(x.linkTx===id||heldSources.has(id)&&x.sourceTx===id&&rejected.has(x.oid)));
+      if(!group&&r.code==='tx_conflict'&&foldHeldCardEdit(list,op,links,j.accounts))continue;
+      if(prior){
+        prior.oid=op.oid;prior.tx=op.tx;prior.bill=bill||undefined;
+        prior.linked=heldEntryLinks([...(prior.linked||[]),...links],op.tx);
+        continue
+      }
+      const linked=group&&group.first!==group.last?heldEntryLinks(links,op.tx):links;
       list.push({oid:op.oid,tx:op.tx||op.baseTx||{id},msg:r.message||'原帳戶已改名、移除或變更幣別。',
-        ...(bill?{bill,manualEntry:!!op.manualEntry,quickCheck:!!op.quickCheck}:{}),
+        ...(group?{queuedNew:true}:{}),
+        ...(r.cardEdit?{pendingCardEdit:true,cardEdit:{included:!!r.included}}:{}),
+        ...(bill||group?{bill:bill||undefined,manualEntry:!!op.manualEntry,quickCheck:!!op.quickCheck}:{}),
         ...(r.code==='pay_conflict'||bill&&op.payCheck?{compare:true,payment:true,direct:!!op.payCheck?.direct}:{}),
         ...(r.ruleMatch?{ruleMatch:r.ruleMatch,loanMatch:!!r.loanMatch,quickMatch:!!r.quickMatch}:{}),
         ...(r.code==='tx_conflict'?{compare:true,before:op.baseTx,remove:op.op==='delete'}:{}),...(linked.length?{linked}:{})});
     }
     LS.set(bookKey('txConflicts'),list);
-    if(txConflicts().length!==list.length)throw new Error('儲存空間不足，待傳紀錄仍在手機');
-    if(sameBook(origin)&&activeBook())toast('有 '+list.length+' 筆紀錄需要確認','確認',reviewTxConflict)
+    if(JSON.stringify(txConflicts())!==JSON.stringify(list))throw new Error('儲存空間不足，待傳紀錄仍在手機');
+    if(list.length&&sameBook(origin)&&activeBook())toast('有 '+list.length+' 筆紀錄需要確認','確認',reviewTxConflict)
   }
   const drafts=stockDrafts(),blocked=sent.filter(op=>rejected.get(op.oid)?.code==='rename_blocked');
   if(blocked.length){
@@ -1884,7 +2010,7 @@ async function sendBatch(body,checkId,origin={...cfg}){
     LS.set(bookKey('renameHold'),{from:rename.from,to:rename.to,currency:rename.currency,ids});
     if(holdRename()?.ids.length!==ids.length)throw new Error('儲存空間不足，待傳紀錄仍在手機')}
   let receiptWarning=false;
-  for(const op of sent){const r=rejected.get(op.oid);if(!r||r.code==='rename_blocked'||heldBills.has(op.sourceTx))continue;
+  for(const op of sent){const r=rejected.get(op.oid);if(!r||r.code==='rename_blocked'||heldSources.has(op.sourceTx))continue;
     if(r.code==='split_edit_conflict'){
       if(op.op==='split'&&sameBook(origin)&&activeBook())toast(r.message);
     }else if(op.advanceRef){
@@ -2464,7 +2590,7 @@ function inFilterRange(t){
   if(adv.acc&&t.acc!==adv.acc&&(expense||t.to!==adv.acc))return false;
   const hasMin=adv.min!==''&&adv.min!=null,hasMax=adv.max!==''&&adv.max!=null;
   if(!hasMin&&!hasMax)return true;
-  const within=a=>(!hasMin||a>=adv.min)&&(!hasMax||a<=adv.max);
+  const within=a=>{const v=twdDisplay(a);return (!hasMin||v>=adv.min)&&(!hasMax||v<=adv.max)};
   // 範圍以台幣計。選轉入銀行時只看實收，未限帳戶時兩端任一符合都只回傳原交易。
   if(!expense&&t.kind==='xfer'&&Number(t.toAmt)>0&&curOf(t.to)==='TWD'){
     const received=within(Number(t.toAmt));
@@ -2477,7 +2603,10 @@ function inFilterRange(t){
 function filteredRows(l,allM=true){
     const ql=q.trim().toLowerCase(),today=todayStr();
     // 貼上畫面上的金額時只正規化金額欄位，備註、日期等仍比對原文。
-    const amountText=ql&&numericText(halfDigits(ql).replace(/^[+−-]?\s*(?:nt\$|twd|us\$|usd)?\s*/i,''));
+    const term=halfDigits(ql).replace(/^≈?\s*[+−-]?\s*/,'');
+    const unit=term.match(/^(nt\$|us\$|\$|ntd|twd|usd|jpy|eur|cny|hkd|gbp|aud|krw|sgd|cad|thb)\s*(?=[\d.])/i)?.[1]?.toUpperCase();
+    const currency=unit==='US$'?'USD':['NT$','$','NTD'].includes(unit)?'TWD':unit;
+    const amountText=ql&&numericText(unit?term.slice(unit.length).trim():term);
     const amount=amountText&&/^\d+(?:\.\d+)?$/.test(amountText)?Number(amountText):NaN;
     // 帳戶異動和一般交易共用日期、金額、搜尋與筆數。股票交割仍不計入收支。
     if(adv.acc&&!frev&&!ftag&&!fcat&&filt==='all'){
@@ -2492,10 +2621,16 @@ function filteredRows(l,allM=true){
       const fee=feeRow(t),only=fee&&expenseList();
       // 支出只搜尋畫面上的手續費，轉帳明細仍能查到本金。轉入帳戶不計轉出方的費用。
       const fields=only?['轉帳手續費',t.acc,t.note,t.date]:[t.cat,t.acc,t.to,t.note,t.date];
-      const amounts=[only?t.fee:t.amt];
-      if(!only&&t.kind==='xfer'&&Number(t.toAmt)>0){amounts.push(t.toAmt);fields.push(fxAmt(t.toAmt,curOf(t.to)))}
-      if(fee&&!only&&(!adv.acc||t.acc===adv.acc)){fields.push('轉帳手續費');amounts.push(t.fee)}
-      return fields.concat(amounts).join(' ').toLowerCase().includes(ql)||Number.isFinite(amount)&&amounts.some(v=>Math.abs(v)===amount)
+      const cu=t.cur||'TWD',values=[[only?t.fee:t.amt,cu]];
+      if(!only&&t.kind==='xfer'&&Number(t.toAmt)>0)values.push([t.toAmt,curOf(t.to)]);
+      if(fee&&!only&&(!adv.acc||t.acc===adv.acc)){fields.push('轉帳手續費');values.push([t.fee,cu])}
+      if(fields.join(' ').toLowerCase().includes(ql))return true;
+      // 外幣會顯示原幣及約當台幣。查詢使用和畫面相同的精度，帳本與匯率維持原值。
+      if(!unit&&values.some(([v,c])=>String(v).includes(ql)||/^[a-z]{2,3}$/.test(ql)&&String(c).toLowerCase().includes(ql)))return true;
+      if(!Number.isFinite(amount))return false;
+      if(values.some(([v,c])=>(!currency||currency===c)&&(Math.abs(v)===amount||twdDisplay(Math.abs(v))===amount)))return true;
+      return (!currency||currency==='TWD')&&cu!=='TWD'&&(only||t.kind==='in'||t.kind==='out')&&
+        rateOf(t)>0&&twdDisplay(Math.abs(values[0][0])*rateOf(t))===amount
     });
     if(fcat||Object.values(adv).some(v=>v!==''&&v!=null))l=l.filter(inFilterRange);
     if(frev)l=l.filter(t=>t.review);
@@ -2624,7 +2759,7 @@ $('adv').addEventListener('input',e=>{
   visit=false;
   // 主動選日期區間，取代月曆的單日和單月限制。分類、帳戶和金額仍與選日取交集。
   if(e.target.id==='aFrom'||e.target.id==='aTo'){fday=null;filteredCalendar=false}
-  const nv=id=>{const v=$(id).value.trim();return v===''?'':numv(v)};
+  const nv=id=>{const v=halfDigits($(id).value).trim();return v===''?'':numv(v.replace(/^(?:NT\$|NTD|TWD)\s*(?=[\d.])/i,''))};
   adv={min:nv('aMin'),max:nv('aMax'),from:$('aFrom').value,to:$('aTo').value,acc:$('aAcc').value};render()
 });
 $('aClr').onclick=()=>{clrAdv(true);render()};
@@ -3556,6 +3691,8 @@ function drawTags(){$('tagWrap').hidden=!F('tags');if(!F('tags'))return;const l=
   $('tagList').innerHTML=l.length?l.map(o=>{const d=dayN(o.first,o.last),live=trip&&trip.tag===o.tag;return `<div class="tagi${live?' on':''}"><div class="tagh"><button type="button" data-tag="${esc(o.tag)}"><span>#${esc(o.tag)}${live?'<i class="live">進行中</i>':''}</span><b>${money(o.out)}</b><small>${!o.n&&o.later?'預計 '+o.later+' 筆 · 支出 '+money(o.planned):!o.n&&!o.empty?'待確認':o.empty?(live?'新紀錄自動加上 #'+esc(o.tag):'還沒有紀錄'):`${mdStr(new Date(o.first+'T00:00:00'))}${o.last!==o.first?'–'+mdStr(new Date(o.last+'T00:00:00')):''} · ${d} 天 · ${o.n} 筆${d>1?' · <span class="nb">日均 '+money(o.out/d)+'</span>':''}`}${o.n&&o.later?' · 另有 '+o.later+' 筆預計':''}</small></button><button type="button" class="more" data-tmore="${esc(o.tag)}" aria-label="管理 #${esc(o.tag)}" aria-expanded="${tagOpen===o.tag}">⋯</button></div>${spLine(o.tag)}${tagOpen===o.tag?`<div class="taga">${live?`<button type="button" class="btn" data-tend>結束</button>`:`<button type="button" class="btn" data-tstart="${esc(o.tag)}">設為進行中</button>`}<button type="button" class="btn" data-tsplit="${esc(o.tag)}">旅伴分帳</button><button type="button" class="btn" data-tren="${esc(o.tag)}">改名</button><button type="button" class="btn${tagDel===o.tag?' arm':''}" data-tdel="${esc(o.tag)}">${tagDel===o.tag?(o.all||splits.some(x=>x.tag===o.tag)?'再按一次：'+(o.all?o.all+' 筆紀錄拿掉標籤':'')+(splits.some(x=>x.tag===o.tag)?(o.all?'、':'')+'分帳一起刪除':''):'再按一次刪除'):'刪除'}</button></div>`:''}</div>`}).join(''):'<p class="empty">還沒有旅行。在下面輸入名稱按「開始」，或記帳時在備註打 #東京 這樣的字。</p>'}
 // 預算等設定存在伺服器；離線時先存手機（prefPend），連上後自動送出。伺服器的值（包括 0 和「關」）優先於手機上的舊值
 function prefGet(k,d){const p=server&&server.prefs;return p&&k in p?p[k]:LS.get(k==='budget'?'budget':'pref.'+k,d)}
+function prefValues(pending){const {expectedBudget,...values}=pending||{};return values}
+function budgetBase(){return {budget:budTotal(),autoBudget:autoBudget()}}
 async function sendPrefs(){
   if(!cfg?.g||!cfg.sheet||!LS.get('prefPend',null))return true;
   const origin={...cfg};
@@ -3567,18 +3704,41 @@ async function sendPrefs(){
     // Worker 只收到 budget:0 才會清除固定額度並改為自動。直接傳 autoBudget:true 會保留舊額度。
     if(payload.budget===0&&payload.autoBudget===true)delete payload.autoBudget;
     const j=await api(payload);
-    if(!sameBook(origin)||!activeBook()||!j.prefs||!Object.keys(pend).every(k=>j.prefs[k]===pend[k]))return false;
+    if(!sameBook(origin)||!activeBook()||!j.prefs)return false;
+    const conflict=j.budgetConflict===true&&!!pend.expectedBudget;
+    const pair=k=>k==='budget'||k==='autoBudget';
+    if(!Object.keys(prefValues(pend)).every(k=>(conflict&&pair(k))||j.prefs[k]===pend[k]))return false;
     const latest=LS.get('prefPend',null);
     if(!latest)return true;
-    if(JSON.stringify(latest)===JSON.stringify(pend))LS.set('prefPend',null);
-    server.prefs={...j.prefs,...(LS.get('prefPend',null)||{})};LS.set('cache',server);
+    // 等回覆時仍可能編輯。只清已確認的欄位，同一批後續修改接著用最新的基準。
+    for(const k of Object.keys(pend))if(!pair(k)&&k!=='expectedBudget'&&latest[k]===pend[k])delete latest[k];
+    if((pend.autoBudget!==undefined||pend.budget!==undefined)&&latest.expectedBudget?.id===pend.expectedBudget?.id){
+      if(conflict||latest.expectedBudget?.seq===pend.expectedBudget?.seq){
+        delete latest.budget;delete latest.autoBudget;delete latest.expectedBudget;
+      }else Object.assign(latest.expectedBudget,{budget:j.prefs.budget,autoBudget:j.prefs.autoBudget});
+    }
+    LS.set('prefPend',Object.keys(latest).length?latest:null);
+    const updated={...j.prefs,...prefValues(latest)};
+    const changed=Object.keys(updated).some(k=>updated[k]!==server.prefs?.[k]);
+    server.prefs=updated;LS.set('cache',server);
+    if(changed)render();
+    if(conflict){
+      LS.set('budget',server.prefs.budget);LS.set('pref.autoBudget',server.prefs.autoBudget);
+      toast('其他裝置已修改月預算，已保留最新設定。')
+    }
     return true;
   };
   try{return await inLine(()=>navigator.locks?navigator.locks.request('maneki-sync',send):send())}catch(err){return false}
 }
 async function savePrefs(patch){
   if(!requireBook())return;
-  for(const k in patch)LS.set(k==='budget'?'budget':'pref.'+k,patch[k]);LS.set('prefPend',{...(LS.get('prefPend',null)||{}),...patch});server.prefs={...(server.prefs||{}),...patch};LS.set('cache',server);render();
+  const pend=LS.get('prefPend',null)||{};
+  if(cfg.g&&patch.autoBudget!==undefined){
+    // 整批離線編輯都以第一次修改前的值為準，包含表單開啟後才收到的遠端更新。
+    if(!pend.expectedBudget)pend.expectedBudget={...($('totIn')?.budgetBase||budgetBase()),id:newOid(),seq:0};
+    pend.expectedBudget.seq++;
+  }
+  for(const k in patch)LS.set(k==='budget'?'budget':'pref.'+k,patch[k]);LS.set('prefPend',{...pend,...patch});server.prefs={...(server.prefs||{}),...patch};LS.set('cache',server);render();
   if(!(await sendPrefs()))toast('已存在手機，連上網路後會自動同步')}
 const noTrips=()=>!!prefGet('noTrips',false);
 // 預算只讀取交易。月份使用年月序號，保留額不寫成交易，不依賴裝置上次開啟的日期。
@@ -3651,7 +3811,7 @@ function budgetReport(list,allCats,y,m,cap,skipTrips){
     }
     return routes.get(month);
   },travel=routeAt(id);
-  const buckets=new Map(),empty=()=>({byCat:Object.create(null),byTag:Object.create(null),byLoan:Object.create(null),actual:0,annual:0,excluded:0,daily:0,tagged:0,loan:0,annualLoan:0,fixed:0});
+  const buckets=new Map(),empty=()=>({byCat:Object.create(null),byTag:Object.create(null),byLoan:Object.create(null),otherPeriod:Object.create(null),actual:0,annual:0,excluded:0,daily:0,tagged:0,loan:0,annualLoan:0,fixed:0});
   const monthRows=[],recorded=new Set(),asOf=todayStr();
   for(const t of list){
     if(pendingQuick(t))continue;
@@ -3676,8 +3836,14 @@ function budgetReport(list,allCats,y,m,cap,skipTrips){
     b.actual+=amount;if(tagged)b.tagged+=amount;
     if(exclude){b.excluded+=amount;continue}
     const name=route?route.name:t.kind==='xfer'?'手續費':(t.cat||'其他');
-    b.byCat[name]=(b.byCat[name]||0)+amount;if(route)b.byTag[name]=(b.byTag[name]||0)+amount;
-    if(route?route.period==='year':annual.has(name))b.annual+=amount;else{b.daily+=amount;if(once)b.fixed+=amount}
+    const yearly=route?route.period==='year':annual.has(name);
+    // 旅行標籤依消費當月的規則扣一次。舊週期仍計入總支出，不再扣現行分類或它的保留額。
+    if(route&&yearly!==annual.has(name))b.otherPeriod[name]=(b.otherPeriod[name]||0)+amount;
+    else{
+      b.byCat[name]=(b.byCat[name]||0)+amount;
+      if(route)b.byTag[name]=(b.byTag[name]||0)+amount
+    }
+    if(yearly)b.annual+=amount;else{b.daily+=amount;if(once)b.fixed+=amount}
   }
   const months=Array.from({length:12},(_,i)=>buckets.get(start+i)||empty()),cur=months[m-1];
   const result=sums(monthRows),details=new Map();
@@ -3705,10 +3871,12 @@ function budgetReport(list,allCats,y,m,cap,skipTrips){
         }
         open/=100;carry+=open;
       }
-      monthCovered+=cur.byCat[name]||0;
     }
-    yearCovered+=spent;
+    const otherPeriod=cur.otherPeriod[name]||0,yearOtherPeriod=months.reduce((a,b)=>a+(b.otherPeriod[name]||0),0);
+    monthCovered+=isAnnual?otherPeriod:(cur.byCat[name]||0);
+    yearCovered+=spent+yearOtherPeriod;
     details.set(name,{yearLimit,basic,yearUsed:spent,monthly,open,settledRate,limit:isAnnual?yearLimit:monthly+open,used:isAnnual?ytd:cur.byCat[name]||0,
+      otherPeriod,yearOtherPeriod,
       // 和「已花」同一段期間：年度項目是今年累計，每月項目是本月。
       tagged:(isAnnual?months.slice(0,m):[cur]).reduce((a,b)=>a+(b.byTag[name]||0),0),
       loan:(isAnnual?months.slice(0,m):[cur]).reduce((a,b)=>a+(b.byLoan[name]||0),0),yearLoan:months.reduce((a,b)=>a+(b.byLoan[name]||0),0)});
@@ -3787,6 +3955,8 @@ function budgetRow(c,s,year){
     }
   }
   if(c.name===s.travel&&!year&&d.tagged)desc.push('其中旅行標籤 '+money(d.tagged));
+  const previous=year?d.yearOtherPeriod:d.otherPeriod;
+  if(twdDisplay(previous))desc.push(money(previous)+' 已計入'+(annual?'每月':'年度')+'預算');
   // 還款金額固定，付完就接近上限，不用警示色。超過預算照樣標示。
   const loan=year?d.yearLoan:d.loan,mark=budgetClass(sp,b,rolling);if(loan)desc.push('其中貸款本金 '+money(loan));
   // 還沒花到的分類縮成一行，有在花的才看得清楚
@@ -3901,7 +4071,8 @@ function renderTotal(s){
   else if(s.dayBase||s.annualCap){const tAll=s.tagged;
     h+=`<div class="feat" ><div><b>預算不計有標籤的支出</b><small>${noTrips()?(tAll?`已排除有標籤的支出 ${money(tAll)}`:'這個月還沒有加了 #標籤 的支出'):`開啟後，旅行支出就不計入預算${tAll?`，這個月是 ${money(tAll)}`:''}`}</small></div><button type="button" class="tgl" id="noTripSw" role="switch" aria-checked="${noTrips()}" aria-label="預算不計有標籤的支出"></button></div>`}
   $('totalOptions').innerHTML=h;
-  const ni=$('totIn');if(ni&&draft){ni.value=draft.v;if(draft.f){ni.focus();try{ni.setSelectionRange(draft.a,draft.b)}catch(e){}}}
+  const ni=$('totIn');if(ni)ni.budgetBase=di?.budgetBase||budgetBase();
+  if(ni&&draft){ni.value=draft.v;if(draft.f){ni.focus();try{ni.setSelectionRange(draft.a,draft.b)}catch(e){}}}
   else if(totEditing)setTimeout(()=>{const i=$('totIn');if(i&&document.activeElement!==i){i.focus();i.select()}},50)
 }
 function setBudgetMode(enabled){
@@ -4412,6 +4583,11 @@ function cardCheckAt(a,cut=todayStr()){
 function cardCovered(t,c){
   return !!c&&(t.date<c.day||t.date===c.day&&(c.corrections?.find(p=>p[0]===t.id)?.[1]??
     ((Number(t.ts)||0)<=c.at||String(t.id).endsWith('_incl_'+c.id))))}
+function editedCardState(t,c,checked){
+  const id=c&&t.date===c.day?c.id:'';
+  const past=!!c&&t.date<c.day;
+  return {id,past,included:past||!!id&&checked}
+}
 function transferIn(t){
   const a=Number(t.amt)||0,cu=t.cur||curOf(t.acc),tc=curOf(t.to);
   if(Number(t.toAmt)>0)return Number(t.toAmt);
@@ -6434,9 +6610,17 @@ for(const event of ['input','change'])$('fDate').addEventListener(event,refreshE
 // 被拒收的紀錄與新增草稿分開，依帳本保留到明確重送或捨棄為止。
 let txRetry=null;
 let editBaseTx=null;
+let txReturnFocus=null;
 function closeTxResolve(){
   // 可能是從旅行、帳戶或分類面板點「確認」進來的，關閉後保留原本的面板。
   $('txResolve').hidden=true;freeScroll();
+  const back=txReturnFocus;txReturnFocus=null;
+  if(back)queueMicrotask(()=>{
+    if(locked||!$('txResolve').hidden)return;
+    const panel=topScrim(),target=back.isConnected&&back.getClientRects().length&&(!panel||panel.contains(back))?back:
+      panel===$('splitScrim')?panel.querySelector('#spSync:not([hidden]) button')||$('spClose'):null;
+    target?.focus({preventScroll:true})
+  });
   $('txKeep').onclick=$('txApply').onclick=$('txIncluded').onchange=null;
   $('txBillPreview').textContent='';$('txBillRow').hidden=true;
   for(const k of ['txCurrent','txMine','txWhy'])$(k).textContent='';
@@ -6458,6 +6642,7 @@ function compareTxChanges(item){
     [t.cur!=='TWD'&&t.rate?'匯率 '+t.rate:'',t.toAmt?'轉入 '+fxAmt(t.toAmt,t.toCur||curOf(t.to)):'',t.fee?'手續費 '+fxAmt(t.fee,t.cur):'',
      t.split?'分攤 '+t.split+'%':'',t.review?'待確認':''].filter(Boolean).join(' · '),t.note
   ].filter(Boolean).join('\n');
+  if($('txResolve').hidden)txReturnFocus=document.activeElement;
   closeSettings();$('txResolve').hidden=false;document.body.style.overflow='hidden';
   if($('toast').textContent.includes('筆紀錄需要確認'))$('toast').hidden=true;
   $('txWhy').textContent=pay?item.msg:item.msg+(current&&!proposed?'選用我的變更會刪除目前這筆。':!current&&proposed?'選用我的變更會重新加入這筆。':'');
@@ -6472,6 +6657,11 @@ function compareTxChanges(item){
   $('txCurrent').textContent=pay?paymentStatus(proposed.to,card):describe(current||matched);
   $('txKeep').textContent=pay?'不再記帳':recurring&&!current?matched?'同一筆':'略過':'保留目前';
   $('txApply').textContent=pay||recurring?'另記一筆':'用我的變更';
+  if(item.pendingCardEdit&&current){
+    $('txKeep').textContent='保留原紀錄';
+    $('txApply').textContent=proposed?'確認修改':'刪除這筆';
+    if(!proposed)$('txWhy').textContent='其他裝置已更新帳單。刪除前，請核對原紀錄。'
+  }
   $('txApply').hidden=recurring&&!!current;
   if(recurring&&!current&&!matched)$('txApply').textContent='記入這筆';
   $('txApply').disabled=!!pay&&(!card||proposed.toCur!==card.cur||!ALLACC.includes(proposed.acc)||proposed.cur!==curOf(proposed.acc));
@@ -6490,11 +6680,33 @@ function compareTxChanges(item){
     $('txMine').textContent=label(actual.tx);
   }
   // 另一台剛核對了同一天的卡費。沿用原紀錄編號，避免重新送出時再加一次。
-  const bill=item.bill&&!current&&proposed,box=$('txIncluded');
+  const editedBill=item.cardEdit&&current&&proposed,box=$('txIncluded');
+  const bill=editedBill||item.bill&&!current&&proposed;
   const name=bill&&(proposed.kind==='xfer'?proposed.to:proposed.acc);
   const check=bill&&cardCheckAt(accInfo(name)),id=check&&check.day===proposed.date?check.id:'';
   $('txBillRow').hidden=!bill||!id;
-  if(bill){
+  if(editedBill){
+    const balance=balances()[name]||0;
+    const label=v=>(v>0?'溢繳 ':'欠款 ')+fxAmt(Math.abs(v),curOf(name));
+    const oldEffect=t=>{
+      if(t.date>todayStr()||pendingQuick(t)||cardCovered(t,check))return 0;
+      if(t.kind==='xfer'&&t.to===name)return transferIn(t);
+      if(t.acc===name)return t.kind==='in'?t.amt:-t.amt-(t.fee||0);
+      return 0
+    };
+    const past=check&&proposed.date<check.day;
+    $('txWhy').textContent=id?'帳單已更新，請確認這筆是否已包含。':past?
+      '這筆日期早於最新對帳日，修改後不會再調整這張卡的欠款。':'帳單已更新，請確認修改後的金額。';
+    $('txCurrent').textContent+='\n'+name+' 目前'+label(balance);
+    box.checked=!!id&&item.cardEdit.included;
+    box.onchange=()=>{
+      const delta=past||box.checked||proposed.date>todayStr()?0:proposed.kind==='xfer'?transferIn(proposed):-proposed.amt;
+      const preview='儲存後'+label(balance-oldEffect(current)+delta);
+      if(id)$('txBillPreview').textContent=preview;
+      else $('txMine').textContent=describe(proposed)+'\n'+preview
+    };
+    box.onchange()
+  }else if(bill){
     const duplicate=pay&&card?.matches.length>0;
     $('txWhy').textContent=duplicate?'同一天已有相同金額的繳款。這筆還沒記入。':pay?
       (id?'請確認這筆繳款是否已包含在更新後的帳單裡。':'帳單或繳款有變動，這筆尚未記入。'):
@@ -6509,7 +6721,12 @@ function compareTxChanges(item){
     box.onchange=()=>$('txBillPreview').textContent='儲存後'+label(balance+(box.checked?0:pay?transferIn(proposed):-proposed.amt));
     if(id)box.onchange();
   }
-  $('txLater').focus();
+  // 只有待補記且沒有重複疑慮的卡費才強調新紀錄，重複繳款仍先保留原帳。
+  const applyFirst=!!bill&&!editedBill&&!(pay&&card?.matches.length)&&!$('txApply').disabled;
+  $('txApply').classList.toggle('pri',applyFirst);
+  $('txKeep').classList.toggle('pri',!applyFirst);
+  $('txResolve').querySelector('.sheet').scrollTop=0;
+  $('txLater').focus({preventScroll:true});
   const decide=useMine=>{
     if(!sameBook(original)||!activeBook()||!txConflicts().some(x=>x.oid===item.oid)){
       closeTxResolve();toast('帳本或待確認的紀錄已變更。');return}
@@ -6523,8 +6740,14 @@ function compareTxChanges(item){
       if(bill){
         if(check?.id!==cardCheckAt(accInfo(name))?.id){compareTxChanges(item);return}
         const included=!!id&&box.checked;
-        op.newCardCheck={id,included};
-        if(id)proposed.ts=included?Math.min(proposed.ts,check.at):Math.max(proposed.ts,check.at+1);
+        if(editedBill){
+          // 已存在的收支保留時間、原編號及連結，只改目標卡的當日對帳註記。
+          op.editedCardCheck=editedCardState(proposed,check,included);
+          if(id&&included!==cardCovered(proposed,check))op.coverageCheck={id,included}
+        }else{
+          op.newCardCheck={id,included};
+          if(id)proposed.ts=included?Math.min(proposed.ts,check.at):Math.max(proposed.ts,check.at+1)
+        }
         if(item.manualEntry)op.manualEntry=true;
         if(item.quickCheck)op.quickCheck=true;
       }
@@ -6544,7 +6767,7 @@ function compareTxChanges(item){
       if(ops.length&&!addOps(ops).length){toast('無法儲存，請稍後再試。');return}
     }
     dropTxConflict(item.oid);closeTxResolve();
-    if(txConflicts().length)reviewTxConflict();else toast(bill?(useMine?'已確認記入':'已略過這筆'):useMine?'已選用我的變更':recurring&&matched?'已核對為同一筆':'已保留目前的紀錄');
+    if(txConflicts().length)reviewTxConflict();else toast(editedBill?(useMine?'已確認修改':'已保留原紀錄'):bill?(useMine?'已確認記入':'已略過這筆'):useMine?'已選用我的變更':recurring&&matched?'已核對為同一筆':'已保留目前的紀錄');
   };
   $('txKeep').onclick=()=>decide(false);$('txApply').onclick=()=>decide(true)
 }
@@ -6579,6 +6802,9 @@ function dropTxConflict(id){LS.set(bookKey('txConflicts'),txConflicts().filter(x
 function reviewTxConflict(){
   const item=txConflicts()[0];
   if(!item||!activeBook()||!$('scrim').hidden||!$('stScrim').hidden)return;
+  if((item.queuedNew||item.pendingCardEdit)&&readyPending().some(op=>(op.tx?.id||op.id)===item.tx.id&&['upsert','delete'].includes(op.op))){
+    toast('這筆還有修改待同步，請稍後再核對。');sync();return
+  }
   if(item.compare){compareTxChanges(item);return}
   for(const [id,close] of [['splitScrim',closeSplit],['catScrim',()=>closeCat()],['accScrim',closeAcc]])if(!$(id).hidden)close();
   closeSettings();const t=item.tx,xfer=t.kind==='xfer';
@@ -6590,6 +6816,11 @@ function reviewTxConflict(){
   if(catOnly&&editingSeries&&!editingSeries.paused){$('seriesScope').value='future';seriesLabel()}
   const box=$('txRetry');box.hidden=false;
   box.textContent=item.msg+' 原紀錄 '+src+to+'。'+(catOnly?'':'請重新選擇帳戶，確認金額後儲存。');
+  const monthly=item.linked?.find(x=>x.op==='rule')?.rule;
+  if(monthly){
+    const n=item.linked.filter(x=>x.repeatBackfill).length;
+    box.textContent+='每月 '+fxAmt(monthly.amt,t.cur||'TWD')+(n?' 和 '+n+' 筆補記':'')+' 會一起重送。'
+  }
   const drop=document.createElement('button');drop.type='button';drop.className='lnk';drop.textContent='捨棄此草稿';
   drop.onclick=()=>{if(activeBook()&&confirm('捨棄這筆未同步的變更？原帳本不會被修改。')){dropTxConflict(item.oid);closeSheet()}};
   box.append(' ',drop);
@@ -6890,8 +7121,12 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!locked)closeTop()});
   document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)})();
 // 手機鍵盤會蓋住面板的下半部，要先收鍵盤才按得到儲存。鍵盤打開時把面板收到鍵盤上面，正在填的那一格保持看得到。
 // 兩指放大時可見範圍也會變小，不是鍵盤；桌面的捲軸只差十幾點，也不算。
+function topScrim(){
+  // 核對視窗疊在分帳或帳戶上，不能讓鍵盤在背後的面板操作。
+  return !$('txResolve').hidden?$('txResolve'):[...document.querySelectorAll('.scrim:not([hidden])')].pop()
+}
 function fitKeyboard(){
-  const v=window.visualViewport,root=document.documentElement,open=[...document.querySelectorAll('.scrim')].filter(x=>!x.hidden).pop();
+  const v=window.visualViewport,root=document.documentElement,open=topScrim();
   const gap=open&&v&&v.scale<1.05?Math.round(open.getBoundingClientRect().bottom-v.offsetTop-v.height):0,kb=gap>40?gap:0;
   const note=open===$('scrim')&&document.activeElement===$('fNote');
   if(!note&&kb===(parseInt(root.style.getPropertyValue('--kb'))||0))return;
@@ -6912,10 +7147,16 @@ for(const type of ['focusin','focusout'])document.addEventListener(type,()=>setT
 document.addEventListener('click',e=>{
   if(document.body.classList.contains('kb')&&e.target.closest('.accs button,.cats button,.sheet .chip')&&document.activeElement?.matches('input,textarea'))document.activeElement.blur()
 });
-{const openD=()=>[...document.querySelectorAll('.scrim')].filter(x=>!x.hidden).pop(),back=new Map();
+{const openD=topScrim,back=new Map();
+  $('txResolve').addEventListener('keydown',e=>{
+    if(e.key!=='Tab'||locked)return;
+    const active=[...$('txResolve').querySelectorAll('button:enabled,input:enabled')].filter(b=>b.getClientRects().length);
+    const first=active[0],last=active.at(-1);
+    if(first&&e.target===(e.shiftKey?first:last)){e.preventDefault();(e.shiftKey?last:first).focus()}
+  });
   new MutationObserver(ms=>{for(const m of ms){const el=m.target;if(!el.classList.contains('scrim'))continue;
     if(!el.hidden){if(!back.has(el))back.set(el,document.activeElement)}else{const b=back.get(el);back.delete(el);if(b?.focus&&!openD())setTimeout(()=>{if(!openD()&&document.contains(b)&&(document.activeElement===document.body||el.contains(document.activeElement)))b.focus()},0)}}}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
-  document.addEventListener('focusin',e=>{const d=openD();if(d&&!d.contains(e.target)&&!e.target.closest('#toast button')){const f=d.querySelector('button,input,select,textarea,a[href],[tabindex="0"]');if(f)f.focus()}})}
+  document.addEventListener('focusin',e=>{if(!$('lockScr').hidden)return;const d=openD();if(d&&!d.contains(e.target)&&!e.target.closest('#toast button')){const f=d.querySelector('button,input,select,textarea,a[href],[tabindex="0"]');if(f)f.focus()}})}
 function calcExpr(s){const m=s.match(/\d*\.?\d+|[-+*/()]/g);if(!m||m.join('')!==s)return NaN;let i=0;
   const fac=()=>{const t=m[i++];if(t==='('){const v=ex();if(m[i++]!==')')return NaN;return v}if(t==='-')return -fac();if(t==='+')return fac();return Number(t)};
   const tm=()=>{let v=fac();while(m[i]==='*'||m[i]==='/'){const o=m[i++],r=fac();v=o==='*'?v*r:v/r}return v};
@@ -6992,11 +7233,12 @@ $('sheet').addEventListener('submit',e=>{
   if(tsTag&&checkExistingExpense($('sheet'),existingExpense(tsTag,date,ME,d.amt,d.cur),
     [date,ME,d.amt,d.cur,d.acc,d.cat,d.note,d.rate,tsAmong.l]))return;
   const wasEdit=!!editId,rep=!wasEdit&&F('repeat')&&!$('gRep').hidden&&$('fRep').checked&&d.amt>0;
-  const plan=rep?repeatPlan():null;let reviewCheck=null,coverageCheck=null,newCardCheck=null;
+  const plan=rep?repeatPlan():null;let reviewCheck=null,coverageCheck=null,newCardCheck=null,editedCardCheck=null;
   const filling=rep&&$('repBack').checked;
   if(filling&&$('repBack').dataset.dates!==plan.dates.join(',')){
     $('repBack').checked=false;repUI();toast('已有紀錄更新，請再選擇是否補記。');return}
-  if((!wasEdit||old?.review||hasF('cardCoverage'))&&(d.kind==='out'||d.kind==='xfer')){
+  const retryNew=txRetry?.queuedNew&&!old;
+  if((!wasEdit||retryNew||old?.review||hasF('cardCoverage'))&&(d.kind==='out'||d.kind==='xfer')){
     const c=cardCheckAt(accInfo(d.kind==='xfer'?d.to:d.acc)),box=$('billIncluded');
     const id=c&&d.date===c.day?c.id:'';
     if((billChoices.has(box.dataset.target)||box.checked||old)&&box.dataset.check!==id){
@@ -7004,8 +7246,14 @@ $('sheet').addEventListener('submit',e=>{
       box.checked=!!id&&(old?cardCovered(d,c):box.checked);box.dataset.original=String(box.checked);box.dataset.check=id;
       rememberBillChoice();billEntryUI();
       toast('帳單已更新，請確認是否已包含這筆，再按儲存。');return}
-    if(!wasEdit&&accInfo(d.kind==='xfer'?d.to:d.acc)?.group==='信用卡')newCardCheck={id,included:!!id&&box.checked};
-    if(id&&wasEdit&&!old?.review){
+    if((!wasEdit||retryNew)&&accInfo(d.kind==='xfer'?d.to:d.acc)?.group==='信用卡')newCardCheck={id,included:!!id&&box.checked};
+    if(wasEdit&&old&&!old.review&&accInfo(d.kind==='xfer'?d.to:d.acc)?.group==='信用卡'&&
+      (['kind','date','acc','to','amt','toAmt'].some(k=>(old[k]||'')!==(d[k]||''))||id&&cardCovered(d,c)!==box.checked)){
+      editedCardCheck=editedCardState(d,c,box.checked)
+    }
+    if(id&&retryNew){
+      d.ts=box.checked?Math.min(d.ts,c.at):Math.max(d.ts,c.at+1)
+    }else if(id&&wasEdit&&!old?.review){
       if(cardCovered(d,c)!==box.checked)coverageCheck={id,included:box.checked};
     }else if(id){
       // 新交易用 id 標記對應的核對快照。
@@ -7014,12 +7262,17 @@ $('sheet').addEventListener('submit',e=>{
       if(wasEdit&&box.checked)d.ts=Math.min(d.ts,c.at);
       else if(box.checked)d.id+='_incl_'+id;
       else d.ts=Math.max(d.ts,c.at+1)}}
-  const promptedPayment=!wasEdit&&d.kind==='xfer'&&accInfo(d.to).group==='信用卡';
+  const promptedPayment=(!wasEdit||retryNew)&&d.kind==='xfer'&&accInfo(d.to).group==='信用卡';
   const payCheck=promptedPayment&&confirmCardPayment(d);
   if(promptedPayment&&!payCheck)return;
   const changes=[{op:'upsert',tx:d,...(reviewCheck?{reviewCheck}:{}),...(coverageCheck?{coverageCheck}:{}),...(cfg?.g?{baseTx:txRetry?editBaseTx:(old||null)}:{})}];
   if(payCheck)changes[0].payCheck=payCheck;
   if(newCardCheck)changes[0].newCardCheck=newCardCheck;
+  if(editedCardCheck)changes[0].editedCardCheck=editedCardCheck;
+  if(retryNew){
+    if(txRetry.manualEntry)changes[0].manualEntry=true;
+    if(txRetry.quickCheck)changes[0].quickCheck=true
+  }
   if(cfg.g&&!wasEdit&&!rep&&!tsTag&&!promptedPayment)changes[0].manualEntry=true;
   // 每月重複、和旅伴一起分的支出，也要核對是不是自動記帳已經記過的那一筆。
   else if(cfg.g&&!wasEdit&&d.kind==='out')changes[0].quickCheck=true;
@@ -7063,6 +7316,16 @@ $('sheet').addEventListener('submit',e=>{
   if(tsTag)changes.push({op:'split',linkTx:d.id,expenseCheck:seenExpenses({tag:tsTag,date:d.date,payer:ME,amt:d.amt,cur:d.cur}),s:{id:'x'+d.id,tag:tsTag,date:d.date,item:(d.note.replace(/#\S+/g,'').trim()||d.cat),amt:d.amt,cur:d.cur,rate:d.rate,payer:ME,among:[...tsAmong.l],shares:null,kind:'exp',ts:Date.now()}});
   if(!lk&&!repayment&&txRetry?.linked&&d.kind==='out')for(const x of txRetry.linked)
     if(x.op==='split'&&(x.s.kind==='settle'||d.amt>0&&tagsOf(d).includes(x.s.tag)))changes.push(x);
+  if(retryNew&&txRetry.linked&&!sharedUpdate){
+    // 只替換失效的帳戶／分類，原本「只改這一筆」的金額不可覆蓋其他月份。
+    const prev=txRetry.tx;
+    const repair=v=>({...v,...(v.acc===prev.acc?{acc:d.acc}:{}),
+      ...(v.kind==='xfer'&&v.to===prev.to?{to:d.to}:{}),...(v.cat===prev.cat?{cat:d.cat}:{})});
+    for(const x of txRetry.linked){
+      if(x.op==='rule')changes.push({...x,rule:repair(x.rule)});
+      if(x.repeatBackfill)changes.push({...x,tx:repair(x.tx)})
+    }
+  }
   if(rep){
     const rule={id:'src_'+d.id,kind:d.kind,amt:d.amt,cat:d.cat,acc:d.acc,to:d.to||'',fee:d.kind==='xfer'?d.fee:0,day:plan.day,note:plan.note,done:plan.done,paused:false};
     changes.push({op:'rule',sourceTx:d.id,rule});
@@ -7101,8 +7364,9 @@ function delTx(id,old=tx.find(x=>x.id===id),scope=''){if(!old)return;
   if(lk)changes.push({op:'splitDelete',linkTx:id,id:lk.id,...(undoCode?{undoCode}:{})});
   const stop=scope==='stop'&&rule,paused=stop?{...rule,paused:true}:null;
   if(stop)changes.push({op:'rule',rule:paused,baseRule:rule});
-  if(!addOps(changes).length){toast('無法儲存刪除操作。');return}
-  toast('已刪除「'+(old.kind==='xfer'?'轉帳':old.cat)+' '+fxAmt(Math.abs(old.amt),old.cur||'TWD')+'」'+(lk?'，#'+lk.tag+' 分帳裡的也刪了':'')+(stop?'，已停止後續記帳':scope==='one'?'，下期照常記帳':''),'復原',()=>{addOps([{op:'upsert',tx:old,...(cfg?.g?{baseTx:null}:{})},...(lk?[{op:'split',linkTx:id,s:lk,...(lk.trip?{trip:lk.trip}:{}),...(undoCode?{restore:undoCode}:{})}]:[]),...(stop?[{op:'rule',rule,baseRule:paused,sourceTx:id}]:[])])})}
+  const deleted=addOps(changes)[0];
+  if(!deleted){toast('無法儲存刪除操作。');return}
+  toast('已刪除「'+(old.kind==='xfer'?'轉帳':old.cat)+' '+fxAmt(Math.abs(old.amt),old.cur||'TWD')+'」'+(lk?'，#'+lk.tag+' 分帳裡的也刪了':'')+(stop?'，已停止後續記帳':scope==='one'?'，下期照常記帳':''),'復原',()=>{addOps([{op:'upsert',tx:old,...(cfg?.g?{baseTx:null,undoOf:deleted.oid}:{})},...(lk?[{op:'split',linkTx:id,s:lk,...(lk.trip?{trip:lk.trip}:{}),...(undoCode?{restore:undoCode}:{})}]:[]),...(stop?[{op:'rule',rule,baseRule:paused,sourceTx:id}]:[])])})}
 $('del').onclick=()=>{const id=editId,old=editBaseTx;closeSheet();delTx(id,old)};
 
 // settings
@@ -7173,6 +7437,7 @@ async function gDone(j){LS.set('gNonce',null);toG=false;clearTimeout(pollT);$('g
   const other=otherStash(cfg.email)+otherPending(cfg.email);if(other&&!n&&!back)setTimeout(()=>toast('你另一份記帳表還有 '+other+' 筆待上傳，切回那份就會補傳'),1500);
   connUI();status();if(cfg.sheet){closeSettings();toast('已用 '+cfg.email+' 登入');sync();if(invitation)checkJoin()}else openSettings()}
 function closeBookEditors(){
+  totEditing=false;$('totIn')?.remove();
   clearReview();
   if(!$('scrim').hidden)closeSheetKeep();
   if(st)closeStock();
