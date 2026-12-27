@@ -49,11 +49,21 @@ try{var L=JSON.parse(localStorage.getItem('ledger.look')),hex=/^#[0-9a-f]{3,6}$/
   // 網址參數和伺服器訊息一律當純文字顯示，不解析成網頁內容。
   const show=(t,btn)=>{msg.textContent=t;act.hidden=!btn};
   history.replaceState(null,'',location.pathname);
-  if(p.get('error')){const e=p.get('error');show('沒有完成登入（'+(e==='access_denied'?'你取消了':/^[a-z_]{1,40}$/.test(e)?e:'未知的錯誤')+'）。可以回到 Maneki Neko 再試一次。',true);return}
-  if(!p.get('code')||!C.api){show('登入網址不完整，請回到 Maneki Neko 重新按登入。',true);return}
+  const title=document.querySelector('h1'),state=p.get('state')||'';
+  function stopLogin(cancel=false){
+    document.title=title.textContent=cancel?'已取消登入':'登入未完成';
+    if(!state)return;
+    try{window.opener?.postMessage({ledgerCanceled:state},location.origin)}catch{}
+    try{
+      if(JSON.parse(localStorage.getItem('ledger.gNonce'))===state){
+        localStorage.setItem('ledger.loginCanceled',state);localStorage.removeItem('ledger.loginCanceled')
+      }
+    }catch{}
+  }
+  if(p.get('error')){const e=p.get('error');stopLogin(e==='access_denied');show(e==='access_denied'?'你取消了這次登入。回到 Maneki Neko 就能重新登入。':'沒有完成登入（'+(/^[a-z_]{1,40}$/.test(e)?e:'未知的錯誤')+'）。可以回到 Maneki Neko 再試一次。',true);return}
+  if(!p.get('code')||!C.api){stopLogin();show('登入網址不完整，請回到 Maneki Neko 重新按登入。',true);return}
   // 只有這個瀏覽器自己按的登入才直接完成。從主畫面 App 或別人給的連結過來時，先問過本人：
   // 繼續之後，按下登入的那台裝置就能打開這個帳戶的帳本。
-  const title=document.querySelector('h1'),state=p.get('state')||'';
   let own=false;try{own=!!state&&JSON.parse(localStorage.getItem('ledger.gNonce'))===state}catch(e){}
   if(!own){
     if(window.top!==window.self){show('請從 Maneki Neko 重新按登入。');return}
@@ -62,7 +72,7 @@ try{var L=JSON.parse(localStorage.getItem('ledger.look')),hex=/^#[0-9a-f]{3,6}$/
     show('如果你剛剛在 Maneki Neko 按了「使用 Google 帳戶登入」，請選「是」。\n如果是別人傳給你的連結，請選「不是」，否則對方可以打開你的帳本。');
     const yes=await new Promise(done=>{document.getElementById('askYes').onclick=()=>done(true);document.getElementById('askNo').onclick=()=>done(false)});
     ask.hidden=true;
-    if(!yes){title.textContent='已取消登入';show('沒有登入任何裝置，可以關掉這一頁。',true);return}
+    if(!yes){stopLogin(true);show('沒有登入任何裝置，可以關掉這一頁。',true);return}
     title.textContent='登入中…';show('正在完成登入，請稍等。')
   }
   try{const r=await fetch(C.api+'/auth/exchange',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code:p.get('code'),state:p.get('state')||''})});
@@ -75,7 +85,7 @@ try{var L=JSON.parse(localStorage.getItem('ledger.look')),hex=/^#[0-9a-f]{3,6}$/
     const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     show('已用 '+j.email+' 登入。'+(ios?'\n如果你是從主畫面上的 Maneki Neko 來的，切回那個 App 就好，會自動接上。':''),true);
     if(!ios)setTimeout(()=>location.replace('./'),900)}
-  catch(e){show(/fetch|network|load/i.test(e.message)?'連不上登入伺服器，請確認網路後，回到 Maneki Neko 再按一次登入。':'登入沒有成功：'+e.message+'\n回到 Maneki Neko 再按一次登入試試。',true)}})();
+  catch(e){stopLogin();show(/fetch|network|load/i.test(e.message)?'連不上登入伺服器，請確認網路後，回到 Maneki Neko 再按一次登入。':'登入沒有成功：'+e.message+'\n回到 Maneki Neko 再按一次登入試試。',true)}})();
 </script>
 </body>
 </html>
