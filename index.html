@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v148">
+<meta name="build" content="ledger-v149">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -4661,7 +4661,7 @@ function spReceipt(x,bank,st){
     (spAttach===x.id?'取消':'僅分帳 · 未連結個人帳，補登或連結')+'</button>'+
     (spAttach===x.id?spChoices(x.payer,x.among[0],+x.amt,x.id):'')+'</div>';
   const skip=receiptSkipped(x),active=skip&&spAttach===x.id;
-  return `<div class="spReceipt"><button type="button" class="lnk" data-spattach="${esc(x.id)}">${active?'取消':skip?'已另記 · 修改':x.payer===ME?'付款待入帳 ›':'收款待入帳 ›'}</button>${active?spChoices(x.payer,x.among[0],+x.amt,x.id):''}</div>`;
+  return `<div class="spReceipt"><button type="button" class="lnk" data-spattach="${esc(x.id)}">${active?'取消':skip?'僅分帳 · 核對或補登':x.payer===ME?'付款待入帳 ›':'收款待入帳 ›'}</button>${active?spChoices(x.payer,x.among[0],+x.amt,x.id):''}</div>`;
 }
 function spAttachEvent(e){
   const b=e.target.closest('[data-spattach]');if(!b)return false;
@@ -4788,7 +4788,7 @@ function spSettle(from,to,a,acc,actual,ref='',box=null,reuse='',skip=false,link=
     if(plan){Object.assign(ops[0],selection);ops[0].s.allocation=plan}
     if(selected){ops[0].bundle=selection.bundle;ops[0].s.receiptIds=selection.bundle.ids}
   }
-  if(!saveTripOps(ops,top?'已補登 '+money(selection.fill.amount):acc?'已記入'+acc:linked?'已核對個人帳':partial?'已記部分還款，個人帳不變':'已更新分帳，個人帳不變')){toast('無法儲存，請再試一次');return}
+  if(!saveTripOps(ops,top?'已補登 '+money(selection.fill.amount):acc?'已記入'+acc:linked&&prior?'已核對個人帳':linked?'個人帳尚未連結，可稍後核對':partial?'已記部分還款，個人帳不變':'已更新分帳，個人帳不變')){toast('無法儲存，請再試一次');return}
   spPartial=spAsk=spAttach=null;drawSplit();
   if(!acc&&!prior&&!st)$('splitScrim').querySelector('.sheet').scrollTop=0;
 }
