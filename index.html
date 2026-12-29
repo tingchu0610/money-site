@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="ledger-v151">
+<meta name="build" content="ledger-v152">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Maneki Neko</title>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Maneki Neko"><meta property="og:title" content="Maneki Neko 招財貓記帳"><meta property="og:description" content="記帳、信用卡帳單、旅伴分帳，資料存在你自己的 Google 雲端硬碟。"><meta property="og:image" content="https://money.doublebearstudio.com/brand/png/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
@@ -3829,6 +3829,20 @@ function spManage(show){
 $('spManage').onclick=()=>{spManage($('spPeopleBox').hidden);$('splitScrim').querySelector('.sheet').scrollTop=0}
 const avc=n=>n===ME?'var(--ink)':ACOL[[...n].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7)%ACOL.length];
 const av=(n,c='')=>`<span class="av ${c}" style="background:${avc(n)}${n===ME?';color:var(--bg)':''}">${esc((n.startsWith('小')&&[...n][1])||[...n][0]||'?')}</span>`;
+// 分帳逐筆取整。用交易當時的匯率加總到分，比對畫面上的共同花費。
+function tripRoundingHint(c){
+  if(c.missing)return '';
+  const today=todayStr();
+  let exact=0;
+  for(const x of c.items){
+    if(x.kind!=='exp'||x.date>today)continue;
+    const rate=rateOf(x);
+    if(!rate)return '';
+    exact=cashAdd(exact,cashValue(x.amt,rate))
+  }
+  return Number.isFinite(exact)&&budgetCents(exact)!==budgetCents(c.total)
+    ?'<p class="hint" data-trip-rounding>分帳以整元結算，個人收支保留小數。</p>':''
+}
 function drawSplit(){if(!spTag)return;$('soloTrip').hidden=!!tripBy(spTag)||!!members[spTag]?.length;const ppl=spPeople(spTag),c=splitCalc(spTag),st=tripBy(spTag),jn=new Set(st?st.people.filter(p=>p.joined).map(p=>p.name):[]);
   if(st&&spJoined!==null&&jn.size>spJoined&&spShareOpen&&!spStopArm&&$('spAddM').hidden&&$('spForm').hidden){
     spShareOpen=false;spFollowUntil=Date.now()+120000;spManage(false);$('splitScrim').querySelector('.sheet').scrollTop=0;
@@ -3919,6 +3933,7 @@ const row=x=>{
     c.missing?`<div class="spcard"><p class="hint">有 ${c.missing} 筆待補匯率，請先在明細補上再結算。</p></div>`:
     `<section class="spHero${showBalance?'':' spCompact'}">${showBalance?`<span${me?'':' class="spSettled"'}>${label}</span><b>${money(Math.abs(me))}</b>`:''}
     <div><span>共同花費<strong>${money(c.total)}</strong></span><span>我該分攤<strong>${money(c.b[ME].share)}</strong></span><span>我先付了<strong>${money(c.b[ME].paid)}</strong></span></div></section>
+    ${tripRoundingHint(c)}
     ${c.planned?`<p class="hint">另有 ${c.planned} 筆預計花費，當天才會計入分帳。</p>`:''}
     <div class="spcard spsum">${c.pay.length?`<b>待結算</b>${[...mine,...other].map(row).join('')}`:c.planned===c.items.length?'尚無到期款項':next||saving||unverified||soloPending?'':advanceDue?'<span>個人帳還有代墊待核對</span>':'<span class="spSettled">大家都結清了</span>'+(st?'<p class="hint">共同分帳已結清。每個人各自確認個人帳。</p>':'')}
     <details data-shares ${details?'open':''}><summary>查看每人分攤</summary>${info}</details></div>`);
